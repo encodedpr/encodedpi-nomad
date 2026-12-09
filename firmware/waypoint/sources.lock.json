@@ -39,15 +39,15 @@
     "files/lib/upgrade/keep.d/50-glinet-original-config": "097de99456fb3339f6d8e98420cbf589263826a3ad66ab9832f8da40833b339e",
     "packages/luci-app-uplink-manager/COPYING": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6",
     "packages/luci-app-uplink-manager/LICENSE": "1eb58cc7274d82d23a8cf3db4667815644dfb3b1451a94908616c1a2b17a311d",
-    "packages/luci-app-uplink-manager/Makefile": "402075386e10a79c7ed165ea1fb5d332f127876c6270fed29b4084719fdf33d3",
-    "packages/luci-app-uplink-manager/README.md": "462c72c56bb8bb4943e0eaddd2fd9cebf2211aeacd6b4193e7babee46bb6177d",
-    "packages/luci-app-uplink-manager/htdocs/luci-static/resources/uplink_manager/controls.js": "10b97291961eecb7b17ee2c95c57734e8512b4abffe46f02c5bee2d6d068054d",
+    "packages/luci-app-uplink-manager/Makefile": "e3da3bb4e0f70c47982a112ee625337e4e5466d10e6eae7a0f99376b05587769",
+    "packages/luci-app-uplink-manager/README.md": "fc448610b3ae151e78df22019eec0acc18a437bc3b1178dcde042ca9bbf4dca4",
+    "packages/luci-app-uplink-manager/htdocs/luci-static/resources/uplink_manager/controls.js": "da4f34fc21468088665389f28793751582b2bcfa0c513fd4e6e9d46a93862597",
     "packages/luci-app-uplink-manager/htdocs/luci-static/resources/uplink_manager/discovery.js": "5e22daadd5f87bae6edad36bae071189e834b35cf4a5b98b9f6d46fd8385711e",
     "packages/luci-app-uplink-manager/htdocs/luci-static/resources/uplink_manager/model.js": "162d0bd22a17ba11ac2285a0ee822c64e80f57f8255d20cfb4d5ae6736f84ef9",
-    "packages/luci-app-uplink-manager/htdocs/luci-static/resources/view/uplink-manager/overview.js": "2630a9d75425a6cfc733cd50f8c2a8ef51ba9dd388f14c27a95422e1e3959685",
+    "packages/luci-app-uplink-manager/htdocs/luci-static/resources/view/uplink-manager/overview.js": "7e9e26966c38ebea831b666dc6994e5769cd1b2e02bad55756c5082ec5ace6f1",
     "packages/luci-app-uplink-manager/root/usr/share/luci/menu.d/luci-app-uplink-manager.json": "ea4a7e6da4b8bee999b68a5f8c1c197609bc4d10590a693c61c11f9ee1b4a8fd",
     "packages/luci-app-uplink-manager/root/usr/share/rpcd/acl.d/luci-app-uplink-manager.json": "3a49d294b76ed284d7cbfea7b5f88ef1d9c7b5a806f6036be51e9b0b4c2c7447",
-    "packages/waypoint-uplink-policy/Makefile": "25733b56d8ed916f8397c9bd876dd62aca44a94877873b891f10da23da48c5c6",
+    "packages/waypoint-uplink-policy/Makefile": "8ae09bdf1f503be664caf38baa7ba40d1f9959e2273dc29edbfc88ce591e939b",
     "packages/waypoint-uplink-policy/files/etc/init.d/babylon-cellular-watch": "6c1560c7e735c4b9a525a6d064c56988fb902c6ef662e4eff37ee6d14072ec6d",
     "packages/waypoint-uplink-policy/files/etc/init.d/babylon-ipv6-preference": "063bf3c2848e2e885b0b04bf6b547d9970094492afb53001287931735f95a7f3",
     "packages/waypoint-uplink-policy/files/usr/libexec/babylon-cellular-watch": "e20efa074db75ef5afad351fc6a2eff41cab93032093cf8c8d8d684b305c4eb8",
@@ -57,7 +57,7 @@
     "patches/kernel/gl-x3000-mhi-wwan-mbim-mac-header.patch": "ac1de2b4728fb00d42b0f796f2a3e3a6702fbfbebc4b011d5660e444b70c7bc5",
     "patches/kernel/gl-x3000-quectel-pci-id.patch": "c971bbd7fdee898b976a79177cb8a38f0b726e09d4592004f5fdac1dd8edff65",
     "patches/openwrt/001-x3000-pcie-port-pm.patch": "53d0215ab260debaf1682ef3e27316b1aded40745cb899ca3f5634805bf50920",
-    "patches/package-sources/001-native-package-names.patch": "17420abd0157922b4e082c64099d528cf998fac15f7300d96a3af77a7aa2921c"
+    "patches/package-sources/001-native-package-names.patch": "bde3e70aa0b9603f93104012bfd7d91c918b509295114affdb6aa8baeec45ba5"
   },
   "external_packages": {
     "fastfetch": {
@@ -91,5 +91,18 @@
       "replacement": "o.value('ipv4|ipv6', _('IPv4 and IPv6 (RM520N MBIM compatibility)'));\n\t\to.value('ipv4v6', _('IPv4/IPv6 (both - defaults to IPv4)'))",
       "expected_count": 2
     }
+  ],
+  "feed_packages": [
+    "luci-ssl",
+    "luci-proto-modemmanager",
+    "modemmanager",
+    "mbim-utils",
+    "pciutils",
+    "usbutils",
+    "btop",
+    "adguardhome",
+    "luci-app-travelmate",
+    "luci-app-vnstat2",
+    "bash"
   ]
 }

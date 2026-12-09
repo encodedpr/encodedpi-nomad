@@ -98,7 +98,7 @@ function renderStatus(data) {
 }
 
 return view.extend({
-	load: function() { return Promise.all([uci.load('mwan3'), readStatus()]); },
+	load: function() { return Promise.all([Promise.all(['mwan3', 'network', 'wireless', 'firewall'].map(function(name) { return uci.load(name); })), readStatus()]); },
 	render: function(data) {
 		var status = E('div', {}, [renderStatus(data[1])]);
 		poll.add(function() { return readStatus().then(function(result) { status.replaceChildren(renderStatus(result)); }); }, 5);

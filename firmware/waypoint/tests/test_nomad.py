@@ -33,6 +33,16 @@ class ConfigTests(unittest.TestCase):
         resolved.write_text('# CONFIG_TARGET_MULTI_PROFILE is not set\nCONFIG_PACKAGE_kmod-cryptodev=m\n')
         nomad.check_config(resolved, seed)
 
+    def test_absent_excluded_package_is_disabled_but_y_or_m_is_rejected(self):
+        seed, resolved = self.root / 'seed', self.root / 'resolved'
+        seed.write_text('# CONFIG_PACKAGE_legacy is not set\n')
+        resolved.write_text('')
+        nomad.check_config(resolved, seed)
+        for value in ('y', 'm'):
+            resolved.write_text(f'CONFIG_PACKAGE_legacy={value}\n')
+            with self.assertRaisesRegex(ValueError, 'Unresolved'):
+                nomad.check_config(resolved, seed)
+
     def test_optional_crypto_cannot_silently_become_installed(self):
         seed = self.root / 'seed'
         resolved = self.root / 'resolved'
@@ -54,6 +64,17 @@ class ConfigTests(unittest.TestCase):
             'openwrt': {'commit': 'main'}, 'feeds': {}, 'vendored_sha256': {}}))
         with self.assertRaisesRegex(ValueError, 'full Git commit'):
             nomad.lock(self.root)
+
+
+class BuildEnvironmentTests(unittest.TestCase):
+    def test_commands_use_openwrt_umask_without_changing_parent(self):
+        import os
+        previous = os.umask(0o077)
+        try:
+            self.assertEqual(nomad.run('sh', '-c', 'umask', capture=True), '0022')
+            self.assertEqual(os.umask(0o077), 0o077)
+        finally:
+            os.umask(previous)
 
 
 class CompatibilityOverlayTests(unittest.TestCase):
@@ -316,6 +337,27 @@ class HealthTests(unittest.TestCase):
             self.assertIn('FAIL mwan3-tracking', result.stdout)
 
 
+class SigningTests(unittest.TestCase):
+    def test_each_package_is_signed_and_verified_in_separate_invocations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            packages = source / 'bin/packages/test'
+            packages.mkdir(parents=True)
+            first, second = packages / 'a.apk', packages / 'b.apk'
+            first.write_bytes(b'a')
+            second.write_bytes(b'b')
+            (packages / 'duplicate.apk').symlink_to(first)
+            with patch.object(nomad, 'run') as run:
+                nomad.sign_packages(source)
+            calls = [call.args for call in run.call_args_list]
+            self.assertEqual([call[1] for call in calls], ['adbsign', 'verify'] * 2)
+            self.assertEqual([call[-1] for call in calls], [first, first, second, second])
+            self.assertTrue(all('--sign' in call for call in calls if call[1] == 'adbsign'))
+            with patch.object(nomad, 'run', side_effect=subprocess.CalledProcessError(1, 'apk')):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    nomad.sign_packages(source)
+
+
 class DiagnosticsBuildTests(unittest.TestCase):
     def test_diagnostics_builds_all_five_recipes_without_kernel_compilation(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -328,12 +370,17 @@ class DiagnosticsBuildTests(unittest.TestCase):
             signing.mkdir()
             for name in ('private-key.pem', 'public-key.pem', 'key-build', 'key-build.pub'):
                 (signing / name).write_text('fixture')
+            (source / 'bin/packages/test').mkdir(parents=True)
+            (source / 'bin/packages/test/tool.apk').write_bytes(b'fixture apk')
             with patch.object(nomad, 'prepared'), patch.object(nomad, 'run', return_value='public') as run:
                 nomad.build(work, signing, 2, 'diagnostics')
             targets = [call.args[2] for call in run.call_args_list
                        if call.args[0] == 'make' and len(call.args) > 2]
             for target in nomad.DIAGNOSTIC_TARGETS:
                 self.assertIn(target, targets)
+            sign_call = next(i for i, call in enumerate(run.call_args_list) if len(call.args) > 1 and call.args[1] == 'adbsign')
+            index_call = next(i for i, call in enumerate(run.call_args_list) if call.args[0] == 'make' and call.args[2] == 'package/index')
+            self.assertLess(sign_call, index_call)
             self.assertNotIn('target/linux/compile', targets)
             self.assertNotIn('package/kernel/linux/compile', targets)
             self.assertEqual(json.loads((work / 'build-completed.json').read_text())['mode'], 'diagnostics')

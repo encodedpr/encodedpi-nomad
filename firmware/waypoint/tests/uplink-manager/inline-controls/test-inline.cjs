@@ -16,11 +16,11 @@ const fixtures = () => ({
   wireless: {radio0:{'.type':'wifi-device'},ap0:{'.type':'wifi-iface',mode:'ap',device:'radio0',ssid:'Existing AP',key:'existing-test-key'}},
   firewall: {lan_zone:{'.type':'zone',name:'lan',network:['lan']},wan_zone:{'.type':'zone',name:'wan',network:['wan','wwan'],masq:'1'}}
 });
-let data = fixtures(), pending = {};
+let data = fixtures(), pending = {}, loaded = new Set(), onLoad = null;
 const uci = {
-  load:()=>Promise.resolve(), unload(){},
-  get:(config,section,option)=>option === undefined ? data[config]?.[section] : data[config]?.[section]?.[option],
-  sections:(config,type)=>Object.entries(data[config]||{}).filter(([,s])=>s['.type']===type).map(([name,s])=>({...s,'.name':name})),
+  load:config=>{loaded.add(config);if(onLoad)onLoad(config);return Promise.resolve();}, unload(config){loaded.delete(config);},
+  get:(config,section,option)=>!loaded.has(config) ? undefined : option === undefined ? data[config]?.[section] : data[config]?.[section]?.[option],
+  sections:(config,type)=>Object.entries(loaded.has(config) ? data[config]||{} : {}).filter(([,s])=>s['.type']===type).map(([name,s])=>({...s,'.name':name})),
   add:(config,type,name)=>{writes.push(['add',config,name]);data[config][name]={'.type':type};return name;},
   set:(config,section,option,value)=>{writes.push(['set',config,section,option]);data[config][section][option]=value;},
   unset:(config,section,option)=>{writes.push(['unset',config,section,option]);delete data[config][section][option];},
@@ -69,6 +69,7 @@ function find(tree,predicate){if(!tree||typeof tree!=='object')return null;if(pr
   assert.ok(find(tree,n=>n.tag==='input'&&n.attrs['data-option']==='metric'),'priority must have an editable field');
   assert.ok(find(tree,n=>n.tag==='input'&&n.attrs['data-option']==='down'),'failure threshold must have an editable field');
   assert.ok(find(tree,n=>n.tag==='button'&&JSON.stringify(n.children).includes('Scan Wi-Fi')),'Wi-Fi scan must be on this page');
+  assert.equal(find(tree,n=>n.attrs?.id==='um-radio').children.length,1,'a cold page must load wireless configuration and expose its enabled radio');
   assert.equal(writes.length,0,'render/load must not stage changes');assert.equal(scans,0,'render/load must not scan');assert.equal(applies,0);
   const applyButton=find(tree,n=>n.tag==='button'&&JSON.stringify(n.children).includes('Apply priority & checks'));
   await applyButton.attrs.click();assert.equal(applies,1);assert.deepEqual(applyOrder,['init','apply']);applies=0;
@@ -136,6 +137,16 @@ function find(tree,predicate){if(!tree||typeof tree!=='object')return null;if(pr
   assert.deepEqual(writes,[['set','network','bridge','ports']]);
   assert.deepEqual(JSON.parse(JSON.stringify(data.network.bridge.ports)),['eth1','eth2']);
   assert.equal(applies,1);assert.deepEqual(applyOrder,['init','apply']);
+  data=fixtures();writes=[];applies=0;notices=[];
+  const joinTree=await context.controls.render();await new Promise(setImmediate);
+  await action(joinTree,'Enter network / reconnect saved').attrs.click();
+  find(modal,n=>n.attrs?.id==='um-ssid').value='New uplink';
+  find(modal,n=>n.attrs?.id==='um-key').value='test-password';
+  find(modal,n=>n.attrs?.id==='um-encryption').value='psk2';
+  onLoad=config=>{if(config==='wireless')data.wireless.um_wifi={'.type':'wifi-iface',mode:'ap',ssid:'Externally added AP'};};
+  await action(modal,'Connect and apply').attrs.click();
+  assert.equal(writes.length,0,'re-read UCI and reject a profile claimed by another task');
+  assert.equal(applies,0);assert.ok(notices.length);assert.equal(data.wireless.um_wifi.mode,'ap');onLoad=null;
   data=fixtures();data.network.bridge.vlan_filtering='1';writes=[];
   const vlanTree=await context.controls.render();await new Promise(setImmediate);
   assert.equal(action(vlanTree,'Bridge into LAN').disabled,true);assert.equal(writes.length,0);

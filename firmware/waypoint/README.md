@@ -2,7 +2,7 @@
 
 A maintained OpenWrt build recipe for the **GL.iNet GL-X3000 (Spitz AX)**,
 alongside encodedpi's existing Home Assistant configuration. GitHub stores the
-recipe and checks it; **Skynet builds Linux firmware**. Deployment is manual.
+recipe, checks it, and resolves the pinned OpenWrt configuration; **Skynet builds Linux firmware**. Deployment is manual.
 
 ## What is included
 
@@ -12,7 +12,7 @@ recipe and checks it; **Skynet builds Linux firmware**. Deployment is manual.
 - Reviewed RM520N PCI ID, PCIe power management, MHI receive-header, and skb
   patches from the pinned Jeeves reference. See [patch provenance](patches/README.md).
 - MHI/MBIM, ModemManager, LuCI, USB UVC camera support, and Safexcel driver.
-- Pinned native nftables multi-WAN (`mwan3-nft`), Uplink Manager 0.4.0-r2,
+- Pinned native nftables multi-WAN (`mwan3-nft`), Uplink Manager 0.4.0-r3,
   Ethernet-first / 5G-backup defaults, IPv6 preference and bounded cellular recovery.
 - RTL8152/RTL8153 USB Ethernet driver and firmware, rebuilt for each image's ABI.
   Uplink Manager detects free adapters and offers explicit WAN or LAN roles.
@@ -49,7 +49,8 @@ sh firmware/waypoint/scripts/check.sh
 ```
 
 These check source locks and behavior without compiling Linux. GitHub runs them
-on a hosted runner for pushes and pull requests. The tests use local Git fixtures
+on a hosted runner for pushes and pull requests. A separate hosted job prepares
+the real pinned sources and resolves Kconfig without compiling firmware. The offline tests use local Git fixtures
 for source preparation and patching; they do not substitute for a real firmware
 build or hardware tests.
 
@@ -98,7 +99,10 @@ python3 firmware/waypoint/scripts/nomad.py export --work "$BUILD_ROOT" \
 ```
 
 Preparation refuses an existing work directory, applies patches with context
-checks, verifies feed commits, resolves Kconfig, and rejects lost selections.
+checks, verifies feed commits, recursively installs only the curated feed package
+selection, resolves Kconfig, and rejects lost selections. Commands use the
+OpenWrt-required umask 022. After compilation, every APK is explicitly signed
+and verified before signed repository indexes are rebuilt.
 The build checks that sources, overlays, and configuration have not changed.
 Outputs retain the exact resolved config, recipe, feed pins, source-change
 fingerprints, kernel ABI, public keys, build host/time, compiler version, and

@@ -6,9 +6,11 @@ LUCI_DEPENDS:=+luci-base +mwan3-nft +luci-app-mwan3-nft +rpcd-mod-file +rpcd-mod
 LUCI_PKGARCH:=all
 PKG_LICENSE:=GPL-2.0-only
 PKG_VERSION:=0.4.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 include $(TOPDIR)/feeds/luci/luci.mk
 
 # Runtime requires an existing compatible mwan3 backend. Do not pull a legacy
 # backend into a native nftables installation through automatic dependencies.
+
+# call BuildPackage - OpenWrt buildroot signature

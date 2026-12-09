@@ -1,14 +1,17 @@
 --- a/mwan3-nft/Makefile
 +++ b/mwan3-nft/Makefile
-@@ -7,7 +7,7 @@
+@@ -7,9 +7,9 @@
  
  include $(TOPDIR)/rules.mk
  
 -PKG_NAME:=mwan3
 +PKG_NAME:=mwan3-nft
  PKG_VERSION:=3
- PKG_RELEASE:=1
+-PKG_RELEASE:=1
++PKG_RELEASE:=2
  
+ PKG_MAINTAINER:=Florian Eckert <fe@dev.tdt.de>
+ PKG_LICENSE:=GPL-2.0
 @@ -17,7 +17,8 @@
  
  include $(INCLUDE_DIR)/package.mk
@@ -19,8 +22,16 @@
     SECTION:=net
     CATEGORY:=Network
     SUBMENU:=Routing and Redirection
-@@ -32,18 +33,18 @@
-    PKGARCH:=all
+@@ -25,25 +26,25 @@
+      +ip \
+      +kmod-nft-core \
+      +nftables-json \
++     +rpcd \
+      +rpcd-mod-ucode \
+      +jshn
+    TITLE:=Multiwan hotplug script with connection tracking support
+    MAINTAINER:=Florian Eckert <fe@dev.tdt.de>
+-   PKGARCH:=all
  endef
  
 -define Package/mwan3/description

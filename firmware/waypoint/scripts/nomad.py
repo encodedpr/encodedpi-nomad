@@ -26,7 +26,7 @@ DIAGNOSTIC_TARGETS = (
 
 def run(*args, cwd=None, capture=False):
     result = subprocess.run([str(a) for a in args], cwd=cwd, check=True,
-                            text=True, stdout=subprocess.PIPE if capture else None)
+                            text=True, stdout=subprocess.PIPE if capture else None, umask=0o022)
     return result.stdout.strip() if capture else None
 
 
@@ -52,6 +52,9 @@ def lock(root=ROOT):
                    *data.get('package_sources', {}).values()]:
         if not re.fullmatch(r'[0-9a-f]{40}', source['commit']):
             raise ValueError('Every source must have a full Git commit pin')
+    if any(not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9+_.-]*', name)
+           for name in data.get('feed_packages', [])):
+        raise ValueError('Invalid feed package name')
     for name, package in data.get('external_packages', {}).items():
         if not re.fullmatch(r'[0-9a-f]{40}', package['commit']):
             raise ValueError(f'External package requires a full Git commit: {name}')
@@ -137,7 +140,17 @@ def check_config(actual, seed):
     # Kconfig serializes an explicit =n as a comment.
     requested = [f'# {line[:-2]} is not set' if line.endswith('=n') else line
                  for line in requested]
-    missing = [line for line in requested if line not in resolved]
+    enabled = {line.split('=', 1)[0] for line in resolved
+               if line.startswith('CONFIG_') and not line.endswith('=n')}
+    missing = []
+    for line in requested:
+        if line.startswith('# CONFIG_'):
+            # Symbols from packages not installed into the tree are absent;
+            # absence is disabled. Still reject either y or m for exclusions.
+            if line.split()[1] in enabled:
+                missing.append(line)
+        elif line not in resolved:
+            missing.append(line)
     if missing:
         raise ValueError('Unresolved build selections:\n' + '\n'.join(missing))
 
@@ -186,14 +199,15 @@ def prepare(work):
         if run('git', 'rev-parse', 'HEAD', cwd=source / 'feeds' / name,
                capture=True) != feed['commit']:
             raise ValueError(f'Feed revision mismatch: {name}')
-    run('./scripts/feeds', 'install', '-a', cwd=source)
+    if data.get('feed_packages'):
+        run('./scripts/feeds', 'install', *data['feed_packages'], cwd=source)
     shutil.copytree(ROOT / 'packages', source / 'package/nomad')
     prepare_package_sources(work, source)
     shutil.copytree(ROOT / 'files', source / 'files')
     generate_compatibility_overlays(source)
     verify_backup_overlay(source / 'files')
     shutil.copy2(ROOT / 'configs/gl-x3000.config', source / '.config')
-    run('make', 'defconfig', cwd=source)
+    run('make', 'RECURSIVE_DEP_IS_ERROR=1', 'defconfig', cwd=source)
     check_config(source / '.config', ROOT / 'configs/gl-x3000.config')
     state = {'inputs': inputs(), 'source_inputs': source_inputs(source),
              'config_sha256': sha(source / '.config'),
@@ -219,6 +233,20 @@ def prepared(work):
     if state['source_inputs'] != source_inputs(source):
         raise ValueError('Prepared source, patch, or overlay changed')
     return state
+
+
+def sign_packages(source):
+    # The pinned OpenWrt build signs repository indexes, not each APK. Sign
+    # packages explicitly before rebuilding indexes for standalone installs.
+    packages = sorted({p.resolve() for p in (source / 'bin').rglob('*.apk')})
+    if not packages:
+        raise ValueError('No packages available for signing')
+    apk = source / 'staging_dir/host/bin/apk'
+    for package in packages:
+        # apk-tools 3.0.5 retains adbsign state across its argument loop and may
+        # report success after a file error. Use one file and verify each result.
+        run(apk, 'adbsign', '--reset-signatures', '--sign', source / 'private-key.pem', package)
+        run(apk, 'verify', '--keys-dir', source, package)
 
 
 def build(work, signing, jobs, mode):
@@ -249,7 +277,7 @@ def build(work, signing, jobs, mode):
         # image, module configuration change, or router connection.
         for target in ('tools/install', 'toolchain/install',
                        'package/system/apk/host/compile', 'package/libs/toolchain/compile',
-                       *DIAGNOSTIC_TARGETS, 'package/index'):
+                       *DIAGNOSTIC_TARGETS):
             run('make', f'-j{jobs}', target, 'V=s', cwd=source)
     else:
         # Same prepared kernel configuration as the image. Do not run menuconfig
@@ -258,8 +286,10 @@ def build(work, signing, jobs, mode):
                        'package/system/apk/host/compile',
                        'package/libs/toolchain/compile', 'package/kernel/linux/compile',
                        'package/kernel/cryptodev-linux/compile',
-                       'package/libs/openssl/compile', 'package/index'):
+                       'package/libs/openssl/compile'):
             run('make', f'-j{jobs}', target, 'V=s', cwd=source)
+    sign_packages(source)
+    run('make', f'-j{jobs}', 'package/index', 'V=s', cwd=source)
     prepared(work)
     (work / 'build-completed.json').write_text(json.dumps({
         'mode': mode, 'completed_at_utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),

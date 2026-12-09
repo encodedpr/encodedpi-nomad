@@ -10,7 +10,7 @@ creating duplicate controllers. These are compatibility paths, not new branding.
 
 | Component | Recorded source | Integration |
 |---|---|---|
-| Uplink Manager | Router Upgrades thread `01a24f9f-84b1-7f31-963a-4d039142286a`, 0.4 turn `01a2598f-ce6c-76f0-a6aa-78a32456b4fa` | Recovered helper modules, ACL, menu, view and offline tests; packaged as 0.4.0-r2 |
+| Uplink Manager | Router Upgrades thread `01a24f9f-84b1-7f31-963a-4d039142286a`, 0.4 turn `01a2598f-ce6c-76f0-a6aa-78a32456b4fa` | Recovered helper modules, ACL, menu, view and offline tests; packaged as 0.4.0-r3 |
 | Native multi-WAN | [Sysrous/mwan3-nftables](https://github.com/Sysrous/mwan3-nftables/tree/0db2c3cf1d930d0cd5b50a624c36b3190422b596) | Exact commit used by the recorded router installation, fetched during preparation; upstream licenses retained |
 | Policy helpers | Same Router Upgrades thread, turns `01a255b9-4ab2-7450-be64-fbc0c9055d3b` and `01a25603-83e8-7aa1-8045-ac297e5bd38f` | Recovered cellular watchdog, IPv6 selector, service definitions and nftables include |
 | Backup keep rule | Plan Build Metadata Documentation thread `01a25828-c9e0-7842-b61e-8b034546fc95` | Preserve the original GL.iNet backup directory in future configuration-retaining upgrades |
@@ -22,17 +22,24 @@ source archives, configuration exports and deployment scripts are not included.
 The original Uplink Manager archive was not recreated byte-for-byte: this
 integration adapts its overview to host the recovered controls, removes duplicate
 read-only sections, fixes package dependencies and moves its tests into this
-repository. The app is GPL-2.0-only, with full text in its `COPYING` file; the
+repository. The recheck adds cold-page configuration loading, fresh Wi-Fi
+ownership checks and the OpenWrt package discovery marker. The compiled native
+backend uses the target architecture rather than the upstream `all` label,
+and explicitly selects rpcd along with its plugin. Its integration release is
+3-r2. The app is GPL-2.0-only, with full text in its `COPYING` file; the
 repository's Apache license does not override that package license.
 
 ## Package and policy behavior
 
 Preparation copies the two native upstream packages to `package/nomad` and applies
 the checksum-pinned patch with zero fuzz. The backend is renamed `mwan3-nft`,
-conflicts with legacy `mwan3`, and retains the existing `/etc/config/mwan3`
+excludes legacy `mwan3` in Kconfig, and retains the existing `/etc/config/mwan3`
 conffile and service/API paths. Its native LuCI UI depends on this backend and
 excludes the legacy UI in Kconfig. Both legacy packages are disabled in the
-recipe. The backend owns the baseline policy; the helper package does not install
+recipe. Only required feed packages and their dependencies are installed into the build
+tree, avoiding unrelated LuCI dependency cycles. ModemManager remains an explicit
+image selection; the protocol-agnostic policy helpers do not pull it transitively.
+The backend owns the baseline policy; the helper package does not install
 a second copy of `/etc/config/mwan3`.
 
 The baseline is `wan_failover`: Ethernet member metric 1, cellular metric 2.

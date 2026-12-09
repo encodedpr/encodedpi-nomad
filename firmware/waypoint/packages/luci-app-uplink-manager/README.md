@@ -44,7 +44,7 @@ Additional Ethernet uplinks here are IPv4; this does not extend the existing rou
 
 ## Waypoint package integration
 
-This source is packaged as **0.4.0-r2** for Waypoint GL-X3000, using the pinned
+This source is packaged as **0.4.0-r3** for Waypoint GL-X3000, using the pinned
 native `mwan3-nft` backend and its native LuCI application. It expects existing
 `wan`, `wwan`, `wan6` and `wan_failover` configuration. `wwan` means cellular;
 `wifiwan` means Wi-Fi. The optional `/var/run/babylon/ipv6-uplink` state reports

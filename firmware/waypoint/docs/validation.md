@@ -67,3 +67,37 @@ These source/materialization checks do not compile the native packages or prove
 firmware runtime compatibility. Full firmware/package compilation and device
 acceptance remain pending. No build dispatch, router login, flash, module
 installation or live interface change was performed for this integration.
+
+## Recheck after integration
+
+The recheck found and corrected cold-page Wi-Fi configuration loading, stale
+Wi-Fi ownership handling, the missing LuCI package discovery marker, the native
+backend's architecture label, and missing image-option/video-core selections.
+Feed installation is now limited to the requested packages and recursive
+dependencies; installing every optional LuCI app exposed unrelated Kconfig
+cycles. The native backend selects rpcd explicitly, and the helpers no longer
+require ModemManager transitively; the image still selects MBIM/ModemManager.
+
+The pinned OpenWrt packaging code signs indexes rather than each standalone APK.
+The build now signs and verifies every unique APK before rebuilding indexes.
+The pinned apk-tools adbsign implementation is invoked once per file because
+its per-call signature state is not reset between arguments and it can log a
+file failure while returning success. Verification failures stop completion.
+
+Validation now includes 26 offline Python tests and all three Node suites,
+including a regression that failed before the cold-load fix. Actual source
+preparation and Kconfig resolution run in a separate hosted CI job; compilation
+of firmware, cross-compilation of packages, module ABI verification and real
+APK signing remain for Skynet. No router access or flashing is part of the
+recheck. The Cloud configuration audit uses user-owned host tools; no system
+package installation or target firmware compilation is required.
+
+The real pinned source configuration was also resolved in Cloud after supplying
+host dependencies in a user-owned prefix. All requested positive selections
+resolved, including the five diagnostic tools, ModemManager/MBIM, native
+multi-WAN/UI, RTL8153 driver/firmware, and UVC/video-core. Source/feed fingerprints
+and the backup overlay passed validation. Uninstalled excluded packages have no
+Kconfig symbol; the checker now treats absence as disabled while rejecting both
+`y` and `m` for exclusions. Required positive selections remain strict.
+Preparation rejects recursive Kconfig dependencies. Optional dependency warnings
+from unselected upstream features remain; they are not enabled in this target.

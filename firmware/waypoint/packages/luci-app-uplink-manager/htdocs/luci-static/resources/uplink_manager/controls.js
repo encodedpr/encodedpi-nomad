@@ -77,6 +77,13 @@ return baseclass.extend({
 			if (dirty) return Promise.reject(new Error(_('Apply or reset the priority/health edits before changing uplinks.')));
 			return model.requireCleanSession();
 		}
+		function freshWifiAction() {
+			return cleanAction().then(function() {
+				var configs = ['network', 'wireless', 'mwan3', 'firewall'];
+				configs.forEach(function(name) { uci.unload(name); });
+				return Promise.all(configs.map(function(name) { return uci.load(name); }));
+			});
+		}
 		var detected = E('div', { 'aria-live': 'polite' }, [E('em', { 'class': 'spinning' }, [_('Detecting network interfaces…')])]);
 		var inventorySignature;
 		function showEnrollment(candidate) {
@@ -152,7 +159,7 @@ return baseclass.extend({
 				field('um-ssid', _('Network name (SSID)'), ssid), field('um-encryption', _('Security'), encryption), field('um-key', _('Password'), password), field('um-priority', _('Wi-Fi priority (larger than Ethernet)'), priority),
 				E('p', {}, [_('Connect creates a separate IPv4 Wi-Fi uplink and adds it to failover. Your access point settings and cellular connection are preserved. A shared radio may briefly interrupt Wi-Fi clients. LuCI will apply with connectivity protection.')]),
 				E('div', { 'class': 'right' }, [button(_('Cancel'), function() { password.value = ''; ui.hideModal(); }), button(_('Connect and apply'), function() {
-					return cleanAction().then(function() {
+					return freshWifiAction().then(function() {
 						var plan = model.planJoin({ radio: radio.value, ssid: ssid.value, encryption: encryption.value, key: password.value, priority: priority.value });
 						model.stage(plan);
 						return uci.save();
@@ -162,7 +169,7 @@ return baseclass.extend({
 		}
 		var wifi = E('div', { 'class': 'cbi-section' }, [
 			E('h3', {}, [_('Wi-Fi uplink / repeater')]),
-			E('p', {}, [_('Scan for an upstream network or enter its name. Babylon continues serving its own Wi-Fi. Wi-Fi uplink uses IPv4; IPv6 keeps the existing Ethernet/5G preference.')]),
+			E('p', {}, [_('Scan for an upstream network or enter its name. Waypoint continues serving its own Wi-Fi. Wi-Fi uplink uses IPv4; IPv6 keeps the existing Ethernet/5G preference.')]),
 			field('um-radio', _('Radio for upstream Wi-Fi'), radio),
 			E('p', {}, [_('Scanning a shared radio can briefly affect connected Wi-Fi clients.')]),
 			E('div', { style: 'display:flex;flex-wrap:wrap;gap:.5rem' }, [
@@ -182,7 +189,7 @@ return baseclass.extend({
 			button(_('Disconnect Wi-Fi uplink'), function() {
 				ui.showModal(_('Disconnect Wi-Fi uplink?'), [E('p', {}, [_('Ethernet and 5G remain available. The saved Wi-Fi credentials are retained.')]),
 					E('div', { 'class': 'right' }, [button(_('Cancel'), ui.hideModal), button(_('Disconnect and apply'), function() {
-						return cleanAction().then(function() { model.stage(model.planDisconnect()); return uci.save(); }).then(function() { ui.hideModal(); return applySavedChanges(); });
+						return freshWifiAction().then(function() { model.stage(model.planDisconnect()); return uci.save(); }).then(function() { ui.hideModal(); return applySavedChanges(); });
 					}, !writable)])]);
 			}, !writable || !uci.get('wireless', 'um_wifi'))]), results
 		]);
