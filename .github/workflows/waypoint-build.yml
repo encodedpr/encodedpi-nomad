@@ -1,0 +1,97 @@
+name: Waypoint firmware build
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Full image, crypto packages, or five diagnostic tools
+        type: choice
+        options: [image, packages, diagnostics]
+        default: image
+      jobs:
+        description: Parallel compilation jobs on Skynet
+        type: choice
+        options: ['4', '8', '16']
+        default: '8'
+      draft_release:
+        description: Save the result as a draft GitHub release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: waypoint-skynet
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, skynet]
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify recipe and signing prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 firmware/waypoint/scripts/nomad.py check
+          python3 -m unittest discover -s firmware/waypoint/tests -v
+          test -n "${NOMAD_SIGNING_DIR:-}"
+          test -r "$NOMAD_SIGNING_DIR/private-key.pem"
+          test -r "$NOMAD_SIGNING_DIR/public-key.pem"
+          test -r "$NOMAD_SIGNING_DIR/key-build"
+          test -r "$NOMAD_SIGNING_DIR/key-build.pub"
+      - name: Prepare a new pinned build tree
+        shell: bash
+        run: |
+          python3 firmware/waypoint/scripts/nomad.py prepare \
+            --work "$RUNNER_TEMP/nomad-${{ github.run_id }}-${{ github.run_attempt }}"
+      - name: Compile on Skynet
+        shell: bash
+        env:
+          BUILD_MODE: ${{ inputs.mode }}
+          BUILD_JOBS: ${{ inputs.jobs }}
+        run: |
+          python3 firmware/waypoint/scripts/nomad.py build \
+            --work "$RUNNER_TEMP/nomad-${{ github.run_id }}-${{ github.run_attempt }}" \
+            --signing-dir "$NOMAD_SIGNING_DIR" --mode "$BUILD_MODE" --jobs "$BUILD_JOBS"
+      - name: Export matching firmware and packages
+        shell: bash
+        run: |
+          python3 firmware/waypoint/scripts/nomad.py export \
+            --work "$RUNNER_TEMP/nomad-${{ github.run_id }}-${{ github.run_attempt }}" \
+            --output "$RUNNER_TEMP/nomad-dist-${{ github.run_id }}-${{ github.run_attempt }}"
+          tar -C "$RUNNER_TEMP/nomad-dist-${{ github.run_id }}-${{ github.run_attempt }}" \
+            -czf "$RUNNER_TEMP/waypoint-${{ github.run_id }}-${{ github.run_attempt }}.tar.gz" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: waypoint-build
+          path: ${{ runner.temp }}/waypoint-${{ github.run_id }}-${{ github.run_attempt }}.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+  draft:
+    if: inputs.draft_release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: waypoint-build
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          cat > notes.md <<'EOF'
+          GL-X3000 Nomad build candidate. See build-manifest.json and SHA256SUMS
+          inside the archive for exact source pins, configuration, and kernel ABI.
+
+          Hardware acceptance and outage failover testing have not been performed.
+          This workflow does not deploy firmware or change a router.
+          EOF
+          gh release create "waypoint-${{ github.run_id }}-${{ github.run_attempt }}" \
+            --draft --target "$BUILD_COMMIT" --title "Waypoint Nomad build candidate" \
+            --notes-file notes.md waypoint-*.tar.gz

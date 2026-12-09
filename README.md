@@ -1,6 +1,7 @@
 # encodedpi-nomad
 
-Home Assistant configuration and supporting services for the `encodedpi` Raspberry Pi.
+Home Assistant configuration and supporting services for the `encodedpi` Raspberry Pi,
+plus the Waypoint GL-X3000 OpenWrt firmware recipe.
 
 ## Contents
 
@@ -10,6 +11,8 @@ Home Assistant configuration and supporting services for the `encodedpi` Raspber
 - [`homeassistant/tools/power-history/`](homeassistant/tools/power-history/): preview, apply, and roll back reviewed recorder-history repairs.
 - `systemd/`: display, camera, Bluetooth, Kismet, timezone, and SSH-forwarding services.
 - `service_scripts/`: scripts used by the systemd services.
+- [`firmware/waypoint/`](firmware/waypoint/README.md): pinned OpenWrt sources,
+  modem patches, custom packages, tests, and manual Skynet build/release workflows.
 
 ## Deployment
 

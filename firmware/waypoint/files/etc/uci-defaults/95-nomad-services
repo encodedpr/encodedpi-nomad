@@ -1,0 +1,7 @@
+#!/bin/sh
+# First boot: keep the optional uplink/DNS services ready but inactive.
+# No interface, firewall, Wi-Fi, APN, or OpenSSL settings are changed here.
+for service in adguardhome travelmate; do
+    [ ! -x "/etc/init.d/$service" ] || "/etc/init.d/$service" disable
+done
+exit 0

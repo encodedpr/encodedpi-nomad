@@ -1,0 +1,8 @@
+/work/
+/dist/
+/private/
+/__pycache__/
+/scripts/__pycache__/
+/tests/__pycache__/
+*.pem
+key-build*

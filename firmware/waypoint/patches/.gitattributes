@@ -1,0 +1,3 @@
+# Unified-diff context includes leading spaces before tabs and blank lines.
+# Preserve the exact upstream patch bytes and their recorded checksums.
+*.patch -whitespace

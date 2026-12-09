@@ -1,0 +1,3 @@
+NOMAD_DEVICE='glinet,gl-x3000'
+NOMAD_VERSION='25.12.6-nomad1'
+NOMAD_SOURCE='https://github.com/encodedpr/encodedpi-nomad'

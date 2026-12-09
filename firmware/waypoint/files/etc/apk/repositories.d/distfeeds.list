@@ -1,0 +1,3 @@
+# Nomad packages are retained with each build artifact.
+# Do not use official target/kernel feeds with this custom kernel ABI.
+# Import a matching signed package set as described in firmware/waypoint/README.md.

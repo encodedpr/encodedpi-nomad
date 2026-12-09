@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "openwrt": {
+    "url": "https://github.com/openwrt/openwrt.git",
+    "commit": "64900e756efa667774214f9c6b17c113222e01f7",
+    "tag": "v25.12.6"
+  },
+  "feeds": {
+    "packages": {
+      "url": "https://git.openwrt.org/feed/packages.git",
+      "commit": "093d551675b1119a06ef224d419905e8d6b2af1a"
+    },
+    "luci": {
+      "url": "https://git.openwrt.org/project/luci.git",
+      "commit": "75a306df84a020c57a631ef5b4c02ace56d93387"
+    },
+    "routing": {
+      "url": "https://git.openwrt.org/feed/routing.git",
+      "commit": "48c808034414a2112cf9d5261a20a320e8d0d170"
+    },
+    "telephony": {
+      "url": "https://git.openwrt.org/feed/telephony.git",
+      "commit": "2618106d5846a4a542fdf5809f0d3ed228ce439b"
+    },
+    "video": {
+      "url": "https://github.com/openwrt/video.git",
+      "commit": "094bf58da6682f895255a35a84349a79dab4bf95"
+    }
+  },
+  "modem_reference": {
+    "url": "https://github.com/vjt/openwrt-glinet-x3000",
+    "commit": "dad075713cab71aad8022be1531a202c6233d444",
+    "tag": "jeeves-r15"
+  },
+  "vendored_sha256": {
+    "patches/kernel/614-v6.13-net-skb_reset_mac_len-must-check-if-mac_header-was-set.patch": "82f9049351d54361f45df83217cf86f584e2b1cc90d902e533ca19779a2c5d2d",
+    "patches/kernel/gl-x3000-mhi-wwan-mbim-mac-header.patch": "ac1de2b4728fb00d42b0f796f2a3e3a6702fbfbebc4b011d5660e444b70c7bc5",
+    "patches/kernel/gl-x3000-quectel-pci-id.patch": "c971bbd7fdee898b976a79177cb8a38f0b726e09d4592004f5fdac1dd8edff65",
+    "patches/openwrt/001-x3000-pcie-port-pm.patch": "53d0215ab260debaf1682ef3e27316b1aded40745cb899ca3f5634805bf50920",
+    "files/etc/hotplug.d/wwan/10-mhi-runtime-pm": "65de3482bf7d2756e8438182565257183da87aab9337e4560f4b8ca0323a32d5"
+  },
+  "external_packages": {
+    "fastfetch": {
+      "version": "2.72.0",
+      "url": "https://github.com/fastfetch-cli/fastfetch",
+      "commit": "27b8f8bb21f19241b7b68f79af49f35ad61f4edc",
+      "source_url": "https://codeload.github.com/fastfetch-cli/fastfetch/tar.gz/refs/tags/2.72.0",
+      "source_sha256": "7d5964e7e91a2bc04725cf8fb7f4b0481d528e797dbf2ef60a095cc1b82123e7",
+      "recipe": "packages/fastfetch/Makefile"
+    }
+  }
+}

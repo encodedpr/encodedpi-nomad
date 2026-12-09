@@ -1,0 +1,5 @@
+# Recovered generic-MBIM workaround from Router Upgrades.
+# Leave MBIM available; exclude AT/diagnostic paths that triggered QDU timeouts.
+SUBSYSTEM=="wwan", KERNEL=="wwan0at0", ATTRS{vendor}=="0x17cb", ATTRS{device}=="0x0308", ENV{ID_MM_PORT_IGNORE}="1"
+SUBSYSTEM=="wwan", KERNEL=="wwan0qcdm0", ATTRS{vendor}=="0x17cb", ATTRS{device}=="0x0308", ENV{ID_MM_PORT_IGNORE}="1"
+SUBSYSTEM=="tty", KERNEL=="ttyUSB[0-3]", ATTRS{idVendor}=="2c7c", ENV{ID_MM_PORT_IGNORE}="1"

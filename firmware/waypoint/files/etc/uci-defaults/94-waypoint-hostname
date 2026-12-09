@@ -1,0 +1,9 @@
+#!/bin/sh
+# Set a friendly name on a newly provisioned image; retain deployed identities.
+case "$(uci -q get 'system.@system[0].hostname')" in
+    OpenWrt|Nomad)
+        uci set 'system.@system[0].hostname=waypoint'
+        uci commit system
+        ;;
+esac
+exit 0
