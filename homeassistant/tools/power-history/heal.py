@@ -179,6 +179,46 @@ def isolated_spikes(rows, lower, upper, max_gap):
     return repairs
 
 
+def known_yaml_nodes(config, registry):
+    """Validate the two existing YAML nodes in this fleet's explicit repair profile."""
+    path = config / "packages/power_energy_sensors.yaml"
+    if not path.exists():
+        return {}
+    text = path.read_text()
+    blocks = re.findall(r"(?m)^  - platform: integration\s*\n((?:^    [^\n]*(?:\n|$))*)", text)
+    matches = lambda block, field, value: bool(re.search(r"(?m)^    " + re.escape(field) + r": " + re.escape(value) + r"\s*$", block))
+    source = "sensor.mppt_70_lifetime_integrated_energy"
+    meter = "sensor.mppt_70_solar_energy_today"
+    source_block = next((b for b in blocks if matches(b, "unique_id", "mppt_70_lifetime_integrated_energy")), None)
+    if source_block is None:
+        return {}
+    if not all(matches(source_block, k, v) for k, v in {"source": "sensor.mppt_70_power", "method": "left", "unit_prefix": "k", "round": "4"}.items()):
+        raise ValueError("Known YAML solar integrator profile changed")
+    section = text.split("\nutility_meter:\n", 1)
+    match = re.search(r"(?m)^  mppt_70_solar_energy_today:\s*\n((?:^    [^\n]*(?:\n|$))*)", section[1] if len(section) == 2 else "")
+    if match is None or not all(matches(match[1], k, v) for k, v in {"source": source, "cycle": "daily", "unique_id": "mppt_70_solar_energy_today"}.items()):
+        raise ValueError("Known YAML solar utility-meter profile changed")
+    entries = {r["entity_id"]: r for r in registry}
+    if (entries.get(source, {}).get("platform") != "integration"
+            or entries.get(meter, {}).get("platform") != "utility_meter"
+            or entries[meter].get("unique_id") != "mppt_70_solar_energy_today_single_tariff"):
+        raise ValueError("Known YAML solar entity identity changed")
+    result = {source: {"domain": "integration", "inputs": ["sensor.mppt_70_power"], "method": "left"},
+              meter: {"domain": "utility_meter", "inputs": [source], "method": None}}
+    derived = config / "packages/van_derived_sensors.yaml"
+    if derived.exists():
+        match = re.search(r"(?ms)^        unique_id: van_net_power_balance\s*\n(.*?)(?=^      - name:|\Z)", derived.read_text())
+        expression = "{{(states('sensor.mppt_70_power')|float(0)+states('sensor.shore_power_30a_output_power_1')|float(0)+states('sensor.dc_dc_xs_output_power')|float(0)-states('sensor.power_consumption')|float(0))|round(1)}}"
+        net = entries.get("sensor.van_net_power_balance", {})
+        if (match is None or expression not in ''.join(match[1].split())
+                or net.get("platform") != "template" or net.get("unique_id") != "van_net_power_balance"):
+            raise ValueError("Known YAML net-power formula or entity identity changed")
+        result["sensor.van_net_power_balance"] = {"domain": "template", "method": None,
+                                                "inputs": ["sensor.mppt_70_power", "sensor.shore_power_30a_output_power_1",
+                                                           "sensor.dc_dc_xs_output_power", "sensor.power_consumption"]}
+    return result
+
+
 def inventory(config):
     entries = json.loads((config / ".storage/core.config_entries").read_text())["data"]["entries"]
     registry = json.loads((config / ".storage/core.entity_registry").read_text())["data"]["entities"]
@@ -186,7 +226,8 @@ def inventory(config):
     device_map = {d["id"]: d for d in devices}
     owners = {e["entry_id"]: e for e in entries if e["domain"] in ("victron_ble", "bms_ble")}
     selected = {r["entity_id"] for r in registry if r.get("config_entry_id") in owners}
-    dependencies = {}
+    dependencies = known_yaml_nodes(config, registry)
+    selected |= set(dependencies)
     # Follow only existing HA helpers whose inputs already belong to the selected fleet.
     for _ in range(10):
         added = set()
@@ -333,6 +374,20 @@ def build_plan(db_path, config, year):
             if matching:
                 quarantine("statistics", row, eid, "Same reviewed MPPT source-error hour; matching source sum or existing 2000 W clamp")
 
+    net = "sensor.van_net_power_balance"
+    if net in entities and net in metadata:
+        # These six reviewed parent hours may already have been gapped by a prior run.
+        reviewed_parent_hours = (1783306800., 1786834800., 1789884000., 1792411200., 1793037600., 1793962800.)
+        for hour in reviewed_parent_hours:
+            if not begin <= hour < end:
+                continue
+            parent = read_rows(db, "SELECT * FROM statistics WHERE metadata_id=? AND start_ts=?", (metadata["sensor.mppt_70_power"]["id"], hour))
+            target = read_rows(db, "SELECT * FROM statistics WHERE metadata_id=? AND start_ts=?", (metadata[net]["id"], hour))
+            parent_is_gap = parent and all(parent[0][k] is None for k in ("mean", "min", "max"))
+            parent_is_reviewed_bad = parent and parent[0]["max"] is not None and parent[0]["max"] > 5000
+            if target and (parent_is_gap or parent_is_reviewed_bad) and target[0]["max"] is not None and target[0]["max"] > 8000:
+                quarantine("statistics", target[0], net, "Reviewed MPPT source-error hour; impossible positive net balance in verified charger-minus-usage formula")
+
     # The proven Dec 3 solar event also contaminated the inferred usage, whose clamp hid its size.
     solar_event = next((i for i in incidents if i.get("entity") == "sensor.mppt_70_power"
                         and i.get("before") == "19006" and i.get("after") == "35"
@@ -361,6 +416,27 @@ def build_plan(db_path, config, year):
                 raise ValueError("Historical input-power formula requires independent reconstruction")
             change("states", row, {"state": "35.0"}, "Input sum shares the proven isolated solar error with other sources at zero", "sensor.input_power")
             affected_buckets.add(("sensor.input_power", int(row["last_updated_ts"] // 300) * 300))
+
+    if net in entities and net in metadata and net in state_ids and begin <= 1796310312.503352 < end:
+        rows = read_rows(db, "SELECT * FROM states WHERE metadata_id=? AND last_updated_ts>=? AND last_updated_ts<? ORDER BY last_updated_ts",
+                         (state_ids[net], 1796310312.50, 1796310312.51))
+        for row in rows:
+            if float(row["state"]) != 17006:
+                continue
+            terms = []
+            for eid in ("sensor.mppt_70_power", "sensor.shore_power_30a_output_power_1", "sensor.dc_dc_xs_output_power", "sensor.power_consumption"):
+                values = read_rows(db, "SELECT state_id,state FROM states WHERE metadata_id=? AND last_updated_ts<=? ORDER BY last_updated_ts DESC LIMIT 1", (state_ids[eid], row["last_updated_ts"]))
+                value = changes.get(("states", values[0]["state_id"]), {}).get("after", {}).get("state", values[0]["state"]) if values else "unavailable"
+                try:
+                    terms.append(float(value))
+                except ValueError:
+                    terms.append(0.)
+            assert terms[0] == 35 and terms[3] == 76.6, "Known net-power source evidence changed"
+            value = str(round(terms[0] + terms[1] + terms[2] - terms[3], 1))
+            change("states", row, {"state": value}, "Recalculate verified net-balance formula from already-corrected contemporaneous sources", net)
+            affected_buckets.add((net, int(row["last_updated_ts"] // 300) * 300))
+            incidents.append({"kind": "derived_raw_sample", "entity": net, "raw_state_id": row["state_id"], "timestamp": row["last_updated_ts"],
+                              "before": row["state"], "after": value})
 
     for eid, start in sorted(affected_buckets):
         if metadata[eid]["mean_type"] != 1:

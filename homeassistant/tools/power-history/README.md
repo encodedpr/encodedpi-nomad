@@ -4,6 +4,8 @@
 
 This is a maintenance tool for this installation's Home Assistant recorder schema and reviewed 2026 incidents. Its entity mappings, physical limits, and incident-specific corrections need review before use on a different installation or year. It does not change Bluetooth sampling or filter future readings, and it is not an automatic repair service.
 
+It discovers UI helpers from the registries and validates explicit YAML profiles for the solar integral, daily solar meter, and Van Net Power Balance. Those profiles must match the deployed configuration; this tool does not parse arbitrary YAML dependencies.
+
 ## Requirements
 
 - Python 3.9 or later with SQLite and the `America/Phoenix` timezone available. The Home Assistant Linux environment provides these; a Windows Python installation may lack timezone data.

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 from decimal import Decimal
-from heal import apply_bundle, apply_plan, corrected_restore, energy_excess_events, isolated_spikes, layer_offset, touched_buckets, weighted_stats
+from heal import apply_bundle, apply_plan, corrected_restore, energy_excess_events, isolated_spikes, known_yaml_nodes, layer_offset, touched_buckets, weighted_stats
 
 
 class IsolatedSpikeTests(unittest.TestCase):
@@ -35,6 +35,72 @@ class IsolatedSpikeTests(unittest.TestCase):
 
 
 class RepairTests(unittest.TestCase):
+    def test_known_yaml_chain_is_included_and_changed_source_is_rejected(self):
+        text = """sensor:
+  - platform: integration
+    source: sensor.mppt_70_power
+    unique_id: mppt_70_lifetime_integrated_energy
+    unit_prefix: k
+    round: 4
+    method: left
+
+utility_meter:
+  mppt_70_solar_energy_today:
+    source: sensor.mppt_70_lifetime_integrated_energy
+    unique_id: mppt_70_solar_energy_today
+    cycle: daily
+"""
+        registry = [{"entity_id": "sensor.mppt_70_lifetime_integrated_energy", "platform": "integration"},
+                    {"entity_id": "sensor.mppt_70_solar_energy_today", "platform": "utility_meter",
+                     "unique_id": "mppt_70_solar_energy_today_single_tariff"}]
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder)
+            (config / "packages").mkdir()
+            path = config / "packages/power_energy_sensors.yaml"
+            path.write_text(text)
+            self.assertEqual(known_yaml_nodes(config, registry)["sensor.mppt_70_solar_energy_today"]["inputs"],
+                             ["sensor.mppt_70_lifetime_integrated_energy"])
+            path.write_text(text.replace("    source: sensor.mppt_70_power", "    source: sensor.other"))
+            with self.assertRaises(ValueError):
+                known_yaml_nodes(config, registry)
+
+    def test_known_net_formula_dependency_is_included_and_changed_sign_is_rejected(self):
+        solar = """sensor:
+  - platform: integration
+    source: sensor.mppt_70_power
+    unique_id: mppt_70_lifetime_integrated_energy
+    unit_prefix: k
+    round: 4
+    method: left
+
+utility_meter:
+  mppt_70_solar_energy_today:
+    source: sensor.mppt_70_lifetime_integrated_energy
+    unique_id: mppt_70_solar_energy_today
+    cycle: daily
+"""
+        formula = """      - name: Van Net Power Balance
+        unique_id: van_net_power_balance
+        state: >
+          {{ (states('sensor.mppt_70_power') | float(0)
+            + states('sensor.shore_power_30a_output_power_1') | float(0)
+            + states('sensor.dc_dc_xs_output_power') | float(0)
+            - states('sensor.power_consumption') | float(0)) | round(1) }}
+"""
+        registry = [{"entity_id": "sensor.mppt_70_lifetime_integrated_energy", "platform": "integration"},
+                    {"entity_id": "sensor.mppt_70_solar_energy_today", "platform": "utility_meter", "unique_id": "mppt_70_solar_energy_today_single_tariff"},
+                    {"entity_id": "sensor.van_net_power_balance", "platform": "template", "unique_id": "van_net_power_balance"}]
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder)
+            (config / 'packages').mkdir()
+            (config / 'packages/power_energy_sensors.yaml').write_text(solar)
+            path = config / 'packages/van_derived_sensors.yaml'
+            path.write_text(formula)
+            self.assertIn('sensor.power_consumption', known_yaml_nodes(config, registry)['sensor.van_net_power_balance']['inputs'])
+            path.write_text(formula.replace("- states('sensor.power_consumption')", "+ states('sensor.power_consumption')"))
+            with self.assertRaises(ValueError):
+                known_yaml_nodes(config, registry)
+
     def test_time_weighted_mean_preserves_real_step(self):
         self.assertEqual(weighted_stats([(0, "10"), (10, "20")], 0, 30),
                          {"mean": 50 / 3, "min": 10.0, "max": 20.0})
