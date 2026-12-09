@@ -39,6 +39,10 @@ class RepairTests(unittest.TestCase):
         self.assertEqual(weighted_stats([(0, "10"), (10, "20")], 0, 30),
                          {"mean": 50 / 3, "min": 10.0, "max": 20.0})
 
+    def test_float_reduction_is_stable_across_python_sum_versions(self):
+        result = weighted_stats([(0, "1e16"), (1, "1"), (2, "-1e16")], 0, 3)
+        self.assertEqual(result["mean"], 1 / 3)
+
     def test_apply_is_idempotent_and_rollback_restores_exact_preimage(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "test.db"

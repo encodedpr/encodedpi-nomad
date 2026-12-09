@@ -28,7 +28,7 @@ def weighted_stats(rows, start, end):
     if not numeric or numeric[0][0] >= end:
         raise ValueError("No measurements in bucket")
     duration = end - numeric[0][0]
-    area = sum((next_time - timestamp) * value
+    area = math.fsum((next_time - timestamp) * value
                for (timestamp, value), (next_time, _) in zip(numeric, numeric[1:] + [(end, 0)]))
     return {"mean": area / duration, "min": min(v for _, v in numeric),
             "max": max(v for _, v in numeric)}
@@ -362,7 +362,7 @@ def build_plan(db_path, config, year):
             change("states", row, {"state": "35.0"}, "Input sum shares the proven isolated solar error with other sources at zero", "sensor.input_power")
             affected_buckets.add(("sensor.input_power", int(row["last_updated_ts"] // 300) * 300))
 
-    for eid, start in affected_buckets:
+    for eid, start in sorted(affected_buckets):
         if metadata[eid]["mean_type"] != 1:
             raise ValueError("Only arithmetic measurement statistics can be reconstructed")
         sid = state_ids[eid]
@@ -379,7 +379,7 @@ def build_plan(db_path, config, year):
         effective = [dict(r) | changes.get(("statistics_short_term", r["id"]), {}).get("after", {}) for r in parts]
         if len(parts) != 12 or any(r["mean"] is None for r in effective):
             raise ValueError("Cannot reconstruct complete hourly measurement statistics")
-        fields = {"mean": sum(r["mean"] for r in effective) / 12,
+        fields = {"mean": math.fsum(r["mean"] for r in effective) / 12,
                   "min": min(r["min"] for r in effective), "max": max(r["max"] for r in effective)}
         row = read_rows(db, "SELECT * FROM statistics WHERE metadata_id=? AND start_ts=?", (metadata[eid]["id"], hour))[0]
         change("statistics", row, fields, "Reaggregate twelve corrected five-minute rows using HA arithmetic semantics", eid)
@@ -494,7 +494,7 @@ def build_plan(db_path, config, year):
         for table in ("statistics", "statistics_short_term"):
             rows = target_rows if table == "statistics" else stats_rows(eid, table)
             for row in rows:
-                offset = sum(event["excess_wh"] for event in events if event["start_ts"] <= row["start_ts"]) / target_factor
+                offset = math.fsum(event["excess_wh"] for event in events if event["start_ts"] <= row["start_ts"]) / target_factor
                 fields = {}
                 current = effective(table, row)
                 if offset and current["sum"] is not None:
@@ -542,15 +542,16 @@ def build_plan(db_path, config, year):
             for row in rows if table == "statistics" else stats_rows(eid, table):
                 if row["sum"] is None:
                     continue
-                offset = sum(event["excluded_increment_wh"] for event in unknown if event["start_ts"] <= row["start_ts"]) / factor
+                offset = math.fsum(event["excluded_increment_wh"] for event in unknown if event["start_ts"] <= row["start_ts"]) / factor
                 bad_interval = any(event["start_ts"] <= row["start_ts"] < event["start_ts"] + 3600 for event in unknown)
                 if offset:
                     change(table, row, {"sum": None if bad_interval else row["sum"] - offset},
                            "Quarantine impossible native-yield interval; true energy unknown and omitted rather than reconstructed", eid)
 
     result = {"year": year, "timezone": "America/Phoenix", "created_utc": datetime.now(ZoneInfo("UTC")).isoformat(),
-              "changes": [c for c in changes.values() if c["before"] != c["after"]],
-              "restore_changes": restore_changes, "incidents": incidents}
+              "changes": sorted([c for c in changes.values() if c["before"] != c["after"]], key=lambda c: (c["table"], c["entity"], c["id"])),
+              "restore_changes": restore_changes,
+              "incidents": sorted(incidents, key=lambda i: (i["kind"], i.get("entity", ""), i.get("table", ""), i.get("start_ts", i.get("timestamp", 0))))}
     db.close()
     return result
 
