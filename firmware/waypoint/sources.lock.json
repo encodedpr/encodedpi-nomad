@@ -33,11 +33,31 @@
     "tag": "jeeves-r15"
   },
   "vendored_sha256": {
+    "files/etc/hotplug.d/iface/95-babylon-wwan-mtu": "3954eb298778548ca0e01490327c5e0460d252e05395687c7e099af6f5728090",
+    "files/etc/hotplug.d/wwan/10-mhi-runtime-pm": "65de3482bf7d2756e8438182565257183da87aab9337e4560f4b8ca0323a32d5",
+    "files/etc/sysctl.d/90-babylon-network.conf": "3d9865668a20cbd6f74e0720c9dfa6c2dc7cb1f5de68166df8c0a71e59600852",
+    "files/lib/upgrade/keep.d/50-glinet-original-config": "097de99456fb3339f6d8e98420cbf589263826a3ad66ab9832f8da40833b339e",
+    "packages/luci-app-uplink-manager/COPYING": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6",
+    "packages/luci-app-uplink-manager/LICENSE": "1eb58cc7274d82d23a8cf3db4667815644dfb3b1451a94908616c1a2b17a311d",
+    "packages/luci-app-uplink-manager/Makefile": "402075386e10a79c7ed165ea1fb5d332f127876c6270fed29b4084719fdf33d3",
+    "packages/luci-app-uplink-manager/README.md": "462c72c56bb8bb4943e0eaddd2fd9cebf2211aeacd6b4193e7babee46bb6177d",
+    "packages/luci-app-uplink-manager/htdocs/luci-static/resources/uplink_manager/controls.js": "10b97291961eecb7b17ee2c95c57734e8512b4abffe46f02c5bee2d6d068054d",
+    "packages/luci-app-uplink-manager/htdocs/luci-static/resources/uplink_manager/discovery.js": "5e22daadd5f87bae6edad36bae071189e834b35cf4a5b98b9f6d46fd8385711e",
+    "packages/luci-app-uplink-manager/htdocs/luci-static/resources/uplink_manager/model.js": "162d0bd22a17ba11ac2285a0ee822c64e80f57f8255d20cfb4d5ae6736f84ef9",
+    "packages/luci-app-uplink-manager/htdocs/luci-static/resources/view/uplink-manager/overview.js": "2630a9d75425a6cfc733cd50f8c2a8ef51ba9dd388f14c27a95422e1e3959685",
+    "packages/luci-app-uplink-manager/root/usr/share/luci/menu.d/luci-app-uplink-manager.json": "ea4a7e6da4b8bee999b68a5f8c1c197609bc4d10590a693c61c11f9ee1b4a8fd",
+    "packages/luci-app-uplink-manager/root/usr/share/rpcd/acl.d/luci-app-uplink-manager.json": "3a49d294b76ed284d7cbfea7b5f88ef1d9c7b5a806f6036be51e9b0b4c2c7447",
+    "packages/waypoint-uplink-policy/Makefile": "25733b56d8ed916f8397c9bd876dd62aca44a94877873b891f10da23da48c5c6",
+    "packages/waypoint-uplink-policy/files/etc/init.d/babylon-cellular-watch": "6c1560c7e735c4b9a525a6d064c56988fb902c6ef662e4eff37ee6d14072ec6d",
+    "packages/waypoint-uplink-policy/files/etc/init.d/babylon-ipv6-preference": "063bf3c2848e2e885b0b04bf6b547d9970094492afb53001287931735f95a7f3",
+    "packages/waypoint-uplink-policy/files/usr/libexec/babylon-cellular-watch": "e20efa074db75ef5afad351fc6a2eff41cab93032093cf8c8d8d684b305c4eb8",
+    "packages/waypoint-uplink-policy/files/usr/libexec/babylon-ipv6-preference": "e4782cfedd753a0dc0c3789b929a0542585e59cb9ee7a67bfcd304a3521d2427",
+    "packages/waypoint-uplink-policy/files/usr/share/nftables.d/table-post/20-babylon-ipv6-preference.nft": "23fcd95a75ed256c03f98f2747fd0203e7f888adf7369870405a64978da58bea",
     "patches/kernel/614-v6.13-net-skb_reset_mac_len-must-check-if-mac_header-was-set.patch": "82f9049351d54361f45df83217cf86f584e2b1cc90d902e533ca19779a2c5d2d",
     "patches/kernel/gl-x3000-mhi-wwan-mbim-mac-header.patch": "ac1de2b4728fb00d42b0f796f2a3e3a6702fbfbebc4b011d5660e444b70c7bc5",
     "patches/kernel/gl-x3000-quectel-pci-id.patch": "c971bbd7fdee898b976a79177cb8a38f0b726e09d4592004f5fdac1dd8edff65",
     "patches/openwrt/001-x3000-pcie-port-pm.patch": "53d0215ab260debaf1682ef3e27316b1aded40745cb899ca3f5634805bf50920",
-    "files/etc/hotplug.d/wwan/10-mhi-runtime-pm": "65de3482bf7d2756e8438182565257183da87aab9337e4560f4b8ca0323a32d5"
+    "patches/package-sources/001-native-package-names.patch": "17420abd0157922b4e082c64099d528cf998fac15f7300d96a3af77a7aa2921c"
   },
   "external_packages": {
     "fastfetch": {
@@ -48,5 +68,28 @@
       "source_sha256": "7d5964e7e91a2bc04725cf8fb7f4b0481d528e797dbf2ef60a095cc1b82123e7",
       "recipe": "packages/fastfetch/Makefile"
     }
-  }
+  },
+  "package_sources": {
+    "mwan3-native": {
+      "url": "https://github.com/Sysrous/mwan3-nftables.git",
+      "commit": "0db2c3cf1d930d0cd5b50a624c36b3190422b596",
+      "packages": {
+        "mwan3": "mwan3-nft",
+        "luci-app-mwan3": "luci-app-mwan3-nft"
+      },
+      "patches": [
+        "patches/package-sources/001-native-package-names.patch"
+      ]
+    }
+  },
+  "generated_overlays": [
+    {
+      "source": "feeds/luci/protocols/luci-proto-modemmanager/htdocs/luci-static/resources/protocol/modemmanager.js",
+      "destination": "www/luci-static/resources/protocol/modemmanager.js",
+      "source_sha256": "dd3c78a05399d72b694cee7c5e0eb4b0563dca87f71a60c16d9e66ab6a16fe4c",
+      "needle": "o.value('ipv4v6', _('IPv4/IPv6 (both - defaults to IPv4)'))",
+      "replacement": "o.value('ipv4|ipv6', _('IPv4 and IPv6 (RM520N MBIM compatibility)'));\n\t\to.value('ipv4v6', _('IPv4/IPv6 (both - defaults to IPv4)'))",
+      "expected_count": 2
+    }
+  ]
 }

@@ -34,8 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 firmware/waypoint/scripts/nomad.py check
-          python3 -m unittest discover -s firmware/waypoint/tests -v
+          sh firmware/waypoint/scripts/check.sh
           test -n "${NOMAD_SIGNING_DIR:-}"
           test -r "$NOMAD_SIGNING_DIR/private-key.pem"
           test -r "$NOMAD_SIGNING_DIR/public-key.pem"

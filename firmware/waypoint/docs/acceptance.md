@@ -26,6 +26,10 @@ public release.
 | IPv6 | Confirm independently on each intended uplink; registration is insufficient |
 | Ethernet preference | Normal routing uses Ethernet while cellular stays available |
 | Failover | In an authorized outage test, WAN loss moves traffic to cellular and restoration returns preference |
+| Native multi-WAN | Only native backend/UI installed; correct policy and status APIs; no duplicate helpers or nftables chains |
+| USB Ethernet | RTL8153 binds to r8152 with correct firmware/module ABI; no role assigned until explicitly chosen |
+| Uplink controls | Cancel is unchanged; pending changes protected; checked apply rollback works; AP and 5G settings retained |
+| Backup retention | Keep rule is mode 0644; private archive excluded from image; original files appear in a separately secured configuration backup |
 | PCIe stability | Root-port boot argument and endpoint power setting present; sustained traffic avoids stalls |
 | Camera/HA | Actual capture and existing Home Assistant monitoring/control work |
 | Optional services | AdGuard/Travelmate remain disabled until deliberately provisioned |
@@ -42,3 +46,11 @@ The default exported manifest says `hardware_tested: false`. Keep a separate
 dated acceptance record tied to the exact image digest; do not modify the
 checksummed build archive merely to claim successful tests. Promote a draft
 release only after the relevant checks pass and retain the previous release.
+
+The backup retention test is for a future authorized maintenance task. Inspect
+the completed image's filesystem and a configuration backup listing without
+publishing private contents. The original directory must exist before an
+upgrade; a keep rule cannot recreate it. Do not discard configuration when
+preservation is required. Test both WAN loss and recovery, IPv4 and IPv6,
+watchdog disabled state/cooldown, reboot persistence, and USB hotplug without
+changing the role of a live port. No such device tests are run by repository CI.

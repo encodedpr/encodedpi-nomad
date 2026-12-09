@@ -13,6 +13,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+BACKUP_KEEP_PATH = 'lib/upgrade/keep.d/50-glinet-original-config'
+BACKUP_DIRECTORY = 'root/babylon-maintenance/glinet-original-20261207'
 DIAGNOSTIC_TARGETS = (
     'package/nomad/fastfetch/compile',
     'package/feeds/packages/btop/compile',
@@ -46,7 +48,8 @@ def inputs(root=ROOT):
 
 def lock(root=ROOT):
     data = json.loads((root / 'sources.lock.json').read_text())
-    for source in [data['openwrt'], *data['feeds'].values()]:
+    for source in [data['openwrt'], *data['feeds'].values(),
+                   *data.get('package_sources', {}).values()]:
         if not re.fullmatch(r'[0-9a-f]{40}', source['commit']):
             raise ValueError('Every source must have a full Git commit pin')
     for name, package in data.get('external_packages', {}).items():
@@ -66,6 +69,63 @@ def lock(root=ROOT):
     if (root / 'feeds.conf').read_text() != expected:
         raise ValueError('feeds.conf differs from the source lock')
     return data
+
+
+def verify_backup_overlay(overlay):
+    """Ship the keep rule, never the private original configuration export."""
+    keep = overlay / BACKUP_KEEP_PATH
+    if not keep.is_file() or keep.is_symlink():
+        raise ValueError('Missing regular GL.iNet backup keep rule')
+    entries = [line for line in keep.read_text().splitlines()
+               if line and not line.startswith('#')]
+    if entries != ['/' + BACKUP_DIRECTORY + '/']:
+        raise ValueError('Unexpected GL.iNet backup preservation rule')
+    if keep.stat().st_mode & 0o777 != 0o644:
+        raise ValueError('GL.iNet backup keep rule must have mode 0644')
+    private = overlay / BACKUP_DIRECTORY
+    if private.exists() or private.is_symlink():
+        raise ValueError('Private GL.iNet backup must never be embedded in an image')
+    return {'keep_rule_sha256': sha(keep), 'private_backup_embedded': False}
+
+
+def prepare_package_sources(work, source):
+    for name, spec in lock().get('package_sources', {}).items():
+        if not re.fullmatch(r'[a-z0-9-]+', name):
+            raise ValueError('Invalid external package source name')
+        checkout = work / 'package-sources' / name
+        checkout.parent.mkdir(parents=True, exist_ok=True)
+        run('git', 'init', checkout)
+        run('git', '-C', checkout, 'remote', 'add', 'origin', spec['url'])
+        run('git', '-C', checkout, 'fetch', '--depth=1', 'origin', spec['commit'])
+        run('git', '-C', checkout, 'checkout', '--detach', 'FETCH_HEAD')
+        if run('git', 'rev-parse', 'HEAD', cwd=checkout, capture=True) != spec['commit']:
+            raise ValueError(f'External package source revision mismatch: {name}')
+        for subdir, destination in spec['packages'].items():
+            if not re.fullmatch(r'[a-z0-9-]+', subdir) or not re.fullmatch(r'[a-z0-9-]+', destination):
+                raise ValueError('Invalid external package directory')
+            shutil.copytree(checkout / subdir, source / 'package/nomad' / destination)
+        for patch in spec.get('patches', []):
+            path = (ROOT / patch).resolve()
+            if not path.is_relative_to(ROOT.resolve()):
+                raise ValueError('External package patch escapes the recipe')
+            run('patch', '--batch', '--fuzz=0', '-p1', '-i', path,
+                cwd=source / 'package/nomad')
+
+
+def generate_compatibility_overlays(source):
+    for spec in lock().get('generated_overlays', []):
+        origin = (source / spec['source']).resolve()
+        destination = (source / 'files' / spec['destination']).resolve()
+        if not origin.is_relative_to(source.resolve()) or not destination.is_relative_to((source / 'files').resolve()):
+            raise ValueError('Compatibility overlay path escapes the prepared tree')
+        if sha(origin) != spec['source_sha256']:
+            raise ValueError('Compatibility overlay source checksum mismatch')
+        content = origin.read_text()
+        if content.count(spec['needle']) != spec['expected_count']:
+            raise ValueError('Compatibility overlay context changed')
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(content.replace(spec['needle'], spec['replacement']))
+        destination.chmod(0o644)
 
 
 def check_config(actual, seed):
@@ -128,7 +188,10 @@ def prepare(work):
             raise ValueError(f'Feed revision mismatch: {name}')
     run('./scripts/feeds', 'install', '-a', cwd=source)
     shutil.copytree(ROOT / 'packages', source / 'package/nomad')
+    prepare_package_sources(work, source)
     shutil.copytree(ROOT / 'files', source / 'files')
+    generate_compatibility_overlays(source)
+    verify_backup_overlay(source / 'files')
     shutil.copy2(ROOT / 'configs/gl-x3000.config', source / '.config')
     run('make', 'defconfig', cwd=source)
     check_config(source / '.config', ROOT / 'configs/gl-x3000.config')
@@ -146,6 +209,7 @@ def prepared(work):
     if state['config_sha256'] != sha(work / 'openwrt/.config'):
         raise ValueError('Build configuration changed since preparation')
     source = work / 'openwrt'
+    verify_backup_overlay(source / 'files')
     if run('git', 'rev-parse', 'HEAD', cwd=source, capture=True) != state['source_commit']:
         raise ValueError('Prepared source revision changed')
     for name, feed in lock()['feeds'].items():
@@ -209,6 +273,7 @@ def export(work, output):
     if output.exists():
         raise ValueError('Use a new output directory; previous releases are immutable')
     source = work / 'openwrt'
+    preservation = verify_backup_overlay(source / 'files')
     images = list((source / 'bin/targets/mediatek/filogic').glob('*glinet_gl-x3000*sysupgrade.bin'))
     if completion['mode'] == 'image' and len(images) != 1:
         raise ValueError('Expected exactly one GL-X3000 sysupgrade image')
@@ -224,6 +289,11 @@ def export(work, output):
         metadata = json.loads(metadata_file.read_text())
         if 'glinet,gl-x3000' not in metadata.get('supported_devices', []):
             raise ValueError('Image metadata does not support GL-X3000')
+        staging_roots = list((source / 'build_dir').glob('target-*/root-mediatek'))
+        if len(staging_roots) != 1:
+            raise ValueError('Cannot verify backup preservation in a unique staged rootfs')
+        verify_backup_overlay(staging_roots[0])
+        preservation['verified_scope'] = 'source_overlay_and_staged_rootfs'
     kernel_abis = list((source / 'build_dir').glob('target-*/linux-mediatek_filogic/linux-*/.vermagic'))
     if completion['mode'] != 'diagnostics' and len(kernel_abis) != 1:
         raise ValueError('Cannot identify a unique kernel ABI')
@@ -254,6 +324,7 @@ def export(work, output):
                 'kernel_abi': kernel_abis[0].read_text().strip() if len(kernel_abis) == 1 else None,
                 'inputs': state['inputs'], 'source_inputs': state['source_inputs'],
                 'build': completion,
+                'backup_preservation': preservation,
                 'sources': lock(), 'hardware_tested': False,
                 'recipe_commit': run('git', 'rev-parse', 'HEAD', cwd=ROOT, capture=True),
                 'recipe_git_status': run('git', 'status', '--porcelain', '--', str(ROOT),

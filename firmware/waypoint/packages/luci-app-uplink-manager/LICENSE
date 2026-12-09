@@ -1,0 +1,11 @@
+SPDX-License-Identifier: GPL-2.0-only
+
+This add-on is licensed under the GNU General Public License, version 2 only.
+You may copy, modify and redistribute it under that license. It is provided
+without warranty, including any implied warranty of merchantability or fitness
+for a particular purpose. The full license text is available at:
+https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+
+The add-on uses LuCI runtime APIs and links to independently installed mwan3
+and Travelmate applications. Their source and licensing remain with their
+respective projects; their files are not bundled or replaced by this add-on.

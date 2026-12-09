@@ -1,0 +1,26 @@
+#!/bin/sh
+# Recover a persistently failed data connection; never reset the modem or router.
+umask 077
+mkdir -p /var/run/babylon
+failures=0
+while sleep 60; do
+    [ "$(uci -q get network.wwan.auto)" = 1 ] || { failures=0; continue; }
+    now=$(cut -d. -f1 /proc/uptime)
+    [ "$now" -ge 180 ] || continue
+    health=$(cat /var/run/mwan3track/wwan/STATUS 2>/dev/null)
+    up=$(ubus call network.interface.wwan status | jsonfilter -e '@.up')
+    if [ "$up" = true ] && [ "$health" != offline ]; then
+        failures=0
+        continue
+    fi
+    failures=$((failures + 1))
+    [ "$failures" -ge 3 ] || continue
+    last=$(cat /var/run/babylon/cellular-last-recovery 2>/dev/null || echo 0)
+    [ "$last" = 0 ] || [ $((now - last)) -ge 900 ] || continue
+    printf '%s\n' "$now" > /var/run/babylon/cellular-last-recovery
+    logger -t babylon-cellular 'Persistent cellular failure; reconnecting wwan only (15-minute cooldown)'
+    ifdown wwan
+    sleep 3
+    ifup wwan
+    failures=0
+done

@@ -11,7 +11,13 @@ recipe and checks it; **Skynet builds Linux firmware**. Deployment is manual.
 - Every upstream package feed pinned to its release commit in `sources.lock.json`.
 - Reviewed RM520N PCI ID, PCIe power management, MHI receive-header, and skb
   patches from the pinned Jeeves reference. See [patch provenance](patches/README.md).
-- MHI/MBIM, ModemManager, LuCI, mwan3, USB UVC camera support, and Safexcel driver.
+- MHI/MBIM, ModemManager, LuCI, USB UVC camera support, and Safexcel driver.
+- Pinned native nftables multi-WAN (`mwan3-nft`), Uplink Manager 0.4.0-r2,
+  Ethernet-first / 5G-backup defaults, IPv6 preference and bounded cellular recovery.
+- RTL8152/RTL8153 USB Ethernet driver and firmware, rebuilt for each image's ABI.
+  Uplink Manager detects free adapters and offers explicit WAN or LAN roles.
+- Original GL.iNet backup keep rule; private backup contents are never embedded.
+  See [uplink integration and provenance](docs/uplink-integration.md).
 - AdGuard Home and Travelmate installed but disabled at first boot; vnStat2 UI.
 - Optional cryptodev/OpenSSL integration built as packages, not installed in the
   image. Safexcel is not enabled globally for OpenSSL.
@@ -22,9 +28,10 @@ recipe and checks it; **Skynet builds Linux firmware**. Deployment is manual.
 
 **This is a new build candidate, not a captured copy of the router's installed
 `25.12.6-x3000-video1` firmware.** The Router Upgrades chat supplied source pins,
-patch references, and requirements. Its later exact `.config`, local patches,
-Existing management/HA services, camera service, and private runtime configuration
-were not accessible from the Cloud workspace. Those must be reconciled before
+patch references, and requirements. The later Uplink Manager source and policy helpers have been recovered from
+those records and integrated. The exact video1 `.config`, complete local patch
+set, management/HA and camera services, signing identity, and private runtime
+configuration still need reconciliation before
 using this image to replace the working router. A newer OpenWrt base should be
 evaluated as a separate source/patch update, not silently substituted here.
 
@@ -38,9 +45,7 @@ ABI is read from the completed build and recorded in `build-manifest.json`.
 From the repository root:
 
 ```sh
-python3 firmware/waypoint/scripts/nomad.py check
-python3 -m unittest discover -s firmware/waypoint/tests -v
-sh -n firmware/waypoint/scripts/healthcheck.sh
+sh firmware/waypoint/scripts/check.sh
 ```
 
 These check source locks and behavior without compiling Linux. GitHub runs them
@@ -50,7 +55,7 @@ build or hardware tests.
 
 ## Build on Skynet
 
-Use an unprivileged Linux x86_64 build account, with at least 8 GB available RAM
+Use Python 3 and Node.js 22 for offline checks. Use an unprivileged Linux x86_64 build account, with at least 8 GB available RAM
 and 40 GB free disk. Install OpenWrt build dependencies before using the workflow.
 For a Debian/Ubuntu host, the usual starting set is:
 
@@ -149,11 +154,15 @@ checks to install a mismatching module.
 
 ## Hardware acceptance and rollout
 
-See [acceptance and recovery](docs/acceptance.md). Carrier/APN settings, Wi-Fi
-credentials, Ethernet preference, and mwan3 policies stay in device-specific
-configuration. They are not reconstructed from historical chat output or baked
-into a public image. First-time provisioning needs those settings supplied
-locally; the defaults script does not create a new cellular/failover policy.
+See [acceptance and recovery](docs/acceptance.md). The packaged multi-WAN baseline
+uses `wan` first, `wwan` as cellular backup, and a `wan6` health tracker for the
+separate IPv6 controller. Existing saved UCI configuration must be preserved and
+reviewed during any future upgrade. No first-boot script overwrites network,
+wireless, firewall, carrier/APN settings, or existing multi-WAN configuration.
+A fresh device still needs its private cellular and firewall configuration
+supplied locally. The ModemManager UI exposes the working `ipv4|ipv6` MBIM mode
+without forcing a change to the device's existing setting. Historical settings
+and hardware assumptions are recorded in the integration document.
 
 Never treat a source check, successful compilation, or QEMU boot as proof that
 the real modem, Wi-Fi, camera, and failover work. This repository's workflows

@@ -1,0 +1,125 @@
+#!/bin/sh
+. /usr/share/libubox/jshn.sh
+umask 077
+mkdir -p /var/run/babylon
+
+select_uplink() {
+    local v4="$1" v6="$2" wan_ready="$3" cell_ready="$4"
+    if [ "$v4" = online ] && [ "$v6" = online ] && [ "$wan_ready" = 1 ]; then
+        echo ethernet
+    elif [ "$cell_ready" = 1 ]; then
+        echo cellular
+    else
+        echo offline
+    fi
+}
+
+apply_address() {
+    local dev="$1" cidr="$2" preferred="$3" valid="$4" active="$5" line
+    line=$(ip -6 -o addr show dev "$dev" to "$cidr" scope global)
+    [ -n "$line" ] || return 0
+    if [ "$active" = 1 ]; then
+        case "$line" in *'preferred_lft 0sec'*) ;; *) return 0 ;; esac
+    else
+        case "$line" in *'preferred_lft 0sec'*) return 0 ;; esac
+        preferred=0
+    fi
+    [ "$valid" != 0 ] || return 0
+    ip -6 addr change "$cidr" dev "$dev" preferred_lft "$preferred" valid_lft "$valid" noprefixroute
+}
+
+apply_lifetimes() {
+    local status="$1" active="$2" dev keys key address mask preferred valid prefix lanmask cidr
+    json_load "$status"
+    json_get_var dev l3_device
+    [ -n "$dev" ] || return 0
+    if json_select ipv6-address; then
+        json_get_keys keys
+        for key in $keys; do
+            json_select "$key"
+            json_get_vars address mask preferred valid
+            apply_address "$dev" "$address/$mask" "${preferred:-forever}" "${valid:-forever}" "$active"
+            json_select ..
+        done
+        json_select ..
+    fi
+    if json_select ipv6-prefix; then
+        json_get_keys keys
+        for key in $keys; do
+            json_select "$key"
+            json_get_vars preferred valid
+            prefix=''; lanmask=''
+            if json_select assigned; then
+                if json_select lan; then
+                    json_get_var prefix address
+                    json_get_var lanmask mask
+                    json_select ..
+                fi
+                json_select ..
+            fi
+            if [ -n "$prefix" ]; then
+                for cidr in $(ip -6 -o addr show dev br-lan to "$prefix/$lanmask" scope global | awk '{print $4}'); do
+                    apply_address br-lan "$cidr" "${preferred:-forever}" "${valid:-forever}" "$active"
+                done
+            fi
+            json_select ..
+        done
+    fi
+}
+
+tick() {
+    local wan cell v4 v6 wan_ip cell_ip wan_gw cell_gw wan_ready cell_ready mode active_ip active_gw dev current old standby
+    wan=$(ubus call network.interface.wan6 status)
+    cell=$(ubus call network.interface.wwan status)
+    v4=$(cat /var/run/mwan3/iface_state/wan 2>/dev/null)
+    v6=$(cat /var/run/mwan3/iface_state/wan6 2>/dev/null)
+    wan_ip=$(printf '%s' "$wan" | jsonfilter -e '@["ipv6-address"][0].address')
+    cell_ip=$(printf '%s' "$cell" | jsonfilter -e '@["ipv6-address"][0].address')
+    wan_gw=$(printf '%s' "$wan" | jsonfilter -e '@.route[@.target="::"].nexthop' | sed -n '1p')
+    cell_gw=$(printf '%s' "$cell" | jsonfilter -e '@.route[@.target="::"].nexthop' | sed -n '1p')
+    wan_ready=0; cell_ready=0
+    [ -n "$wan_ip" ] && [ -n "$wan_gw" ] && wan_ready=1
+    [ -n "$cell_ip" ] && [ -n "$cell_gw" ] && cell_ready=1
+    mode=$(select_uplink "$v4" "$v6" "$wan_ready" "$cell_ready")
+    standby=$(nft list set inet fw4 babylon_v6_standby 2>/dev/null)
+    [ -n "$standby" ] || return 1
+    if [ "$mode" = ethernet ]; then
+        printf '%s' "$standby" | grep -q '"wwan0"' || nft add element inet fw4 babylon_v6_standby '{ "wwan0" }'
+        apply_lifetimes "$cell" 0
+        apply_lifetimes "$wan" 1
+        dev=eth0; active_ip=$wan_ip; active_gw=$wan_gw
+    else
+        printf '%s' "$standby" | grep -q '"wwan0"' && nft delete element inet fw4 babylon_v6_standby '{ "wwan0" }'
+        apply_lifetimes "$wan" 0
+        apply_lifetimes "$cell" 1
+        dev=wwan0; active_ip=$cell_ip; active_gw=$cell_gw
+    fi
+    if [ "$mode" != offline ]; then
+        current=$(ip -6 route show default protocol 99)
+        case "$current" in
+            *"via $active_gw dev $dev"*"src $active_ip"*) ;;
+            *) ip -6 route replace default via "$active_gw" dev "$dev" src "$active_ip" metric 5 proto 99 ;;
+        esac
+    else
+        ip -6 route flush default protocol 99
+    fi
+    old=$(cat /var/run/babylon/ipv6-uplink 2>/dev/null)
+    if [ "$mode" != "$old" ]; then
+        printf '%s\n' "$mode" > /var/run/babylon/ipv6-uplink
+        logger -t babylon-ipv6 "Preferred IPv6 uplink: $mode"
+        /etc/init.d/odhcpd reload
+    fi
+}
+
+case "${1:-}" in
+    --select) shift; select_uplink "$@" ;;
+    --once) tick ;;
+    --restore)
+        apply_lifetimes "$(ubus call network.interface.wan6 status)" 1
+        apply_lifetimes "$(ubus call network.interface.wwan status)" 1
+        ip -6 route flush default protocol 99
+        nft flush set inet fw4 babylon_v6_standby
+        /etc/init.d/odhcpd reload
+        ;;
+    *) while :; do tick; sleep 5; done ;;
+esac

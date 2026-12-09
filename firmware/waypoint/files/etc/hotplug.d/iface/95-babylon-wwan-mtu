@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$ACTION" = ifup ] && [ "$INTERFACE" = wwan ] || exit 0
+# Keep both IP families on the working RM520N link's shared MTU.
+ip link set dev "$DEVICE" mtu "$(uci -q get network.wwan.mtu || echo 1472)"

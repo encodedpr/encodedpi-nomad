@@ -1,0 +1,2 @@
+# Preserve the original vendor export and its provenance during config-saving upgrades.
+/root/babylon-maintenance/glinet-original-20261207/

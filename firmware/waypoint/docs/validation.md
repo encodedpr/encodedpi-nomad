@@ -45,3 +45,25 @@ signing-key recovery, a firmware release, a router connection, a flash, module
 loading, or hardware acceptance. Exact video1 build inputs and custom runtime
 services still need recovery before deployment. Future workflow results and
 hardware acceptance records must be attached to their actual build/image hashes.
+
+## Native uplink integration
+
+Source/offline checks for this integration:
+
+- 23 Python tests exercise preparation/export guards, exact-source compatibility
+  overlay generation, original-backup exclusion and keep-rule validation,
+  external package materialization, cellular recovery disable/threshold/cooldown,
+  and Ethernet/cellular IPv6 selection.
+- Three Node suites exercise Uplink Manager status, inline controls and adapter
+  discovery/roles, including no writes on load or Cancel, stale/dirty/pending
+  guards, LAN/VLAN safety, existing 5G/AP preservation and native checked apply.
+- `scripts/check.sh` runs the source lock, Python, Node and shell syntax checks
+  in hosted CI and the manual Skynet build preflight. It never contacts a router.
+- The native package patch was checked with zero fuzz against its exact upstream
+  Git revision, and the generated ModemManager view against its pinned LuCI
+  source hash and both expected insertion points.
+
+These source/materialization checks do not compile the native packages or prove
+firmware runtime compatibility. Full firmware/package compilation and device
+acceptance remain pending. No build dispatch, router login, flash, module
+installation or live interface change was performed for this integration.

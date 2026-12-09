@@ -1,0 +1,16 @@
+# Included inside table inet fw4. The controller opens cellular only on failover.
+set babylon_v6_standby {
+    type ifname
+    elements = { "wwan0" }
+}
+
+chain babylon_v6_output {
+    type filter hook output priority filter + 5; policy accept;
+    meta nfproto ipv6 oifname @babylon_v6_standby ip6 daddr { fe80::/10, ff00::/8 } accept
+    meta nfproto ipv6 oifname @babylon_v6_standby counter reject with icmpv6 type admin-prohibited
+}
+
+chain babylon_v6_forward {
+    type filter hook forward priority filter + 5; policy accept;
+    meta nfproto ipv6 oifname @babylon_v6_standby counter reject with icmpv6 type admin-prohibited
+}

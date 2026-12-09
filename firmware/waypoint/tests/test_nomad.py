@@ -56,6 +56,46 @@ class ConfigTests(unittest.TestCase):
             nomad.lock(self.root)
 
 
+class CompatibilityOverlayTests(unittest.TestCase):
+    def test_exact_source_patch_and_rejects_source_or_context_drift(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            origin = source / 'feeds/luci/modemmanager.js'
+            origin.parent.mkdir(parents=True)
+            origin.write_text("option('ipv4v6')\noption('ipv4v6')\n")
+            spec = {'source': 'feeds/luci/modemmanager.js',
+                    'destination': 'www/modemmanager.js',
+                    'source_sha256': nomad.sha(origin), 'expected_count': 2,
+                    'needle': "option('ipv4v6')",
+                    'replacement': "option('ipv4|ipv6'); option('ipv4v6')"}
+            with patch.object(nomad, 'lock', return_value={'generated_overlays': [spec]}):
+                nomad.generate_compatibility_overlays(source)
+                result = source / 'files/www/modemmanager.js'
+                self.assertEqual(result.read_text().count("option('ipv4|ipv6')"), 2)
+                self.assertEqual(result.stat().st_mode & 0o777, 0o644)
+                spec['expected_count'] = 3
+                with self.assertRaisesRegex(ValueError, 'context changed'):
+                    nomad.generate_compatibility_overlays(source)
+                origin.write_text('upstream changed')
+                with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+                    nomad.generate_compatibility_overlays(source)
+
+    def test_backup_rule_rejects_symlink_or_wrong_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            overlay = Path(directory)
+            keep = overlay / nomad.BACKUP_KEEP_PATH
+            keep.parent.mkdir(parents=True)
+            keep.write_text('/' + nomad.BACKUP_DIRECTORY + '/\n')
+            keep.chmod(0o600)
+            with self.assertRaisesRegex(ValueError, '0644'):
+                nomad.verify_backup_overlay(overlay)
+            target = keep.with_name('target')
+            keep.rename(target)
+            keep.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, 'regular'):
+                nomad.verify_backup_overlay(overlay)
+
+
 class PreparationTests(unittest.TestCase):
     """Exercise cloning, patching and source-change guards against a local Git repo.
 
@@ -71,6 +111,10 @@ class PreparationTests(unittest.TestCase):
             (self.recipe / directory).mkdir(parents=True)
         (self.recipe / 'configs/gl-x3000.config').write_text('CONFIG_TEST=y\n')
         (self.recipe / 'files/etc/example').write_text('public default\n')
+        keep = self.recipe / 'files' / nomad.BACKUP_KEEP_PATH
+        keep.parent.mkdir(parents=True)
+        keep.write_text('/' + nomad.BACKUP_DIRECTORY + '/\n')
+        keep.chmod(0o644)
         (self.recipe / 'feeds.conf').write_text('')
         base = self.root / 'base'
         base.mkdir()
@@ -169,6 +213,10 @@ class PreparationTests(unittest.TestCase):
         (source / 'build_dir/target-test/linux-mediatek_filogic/linux-6.12/.vermagic').write_text('abi-fixture')
         for name in ('private-key.pem', 'public-key.pem', 'key-build', 'key-build.pub'):
             (source / name).write_text(name)
+        staged = source / 'build_dir/target-test/root-mediatek' / nomad.BACKUP_KEEP_PATH
+        staged.parent.mkdir(parents=True)
+        staged.write_text('/' + nomad.BACKUP_DIRECTORY + '/\n')
+        staged.chmod(0o644)
         self.apk = source / 'staging_dir/host/bin/apk'
         self.apk.write_text('#!/bin/sh\nexit 0\n')
         self.apk.chmod(0o755)
@@ -209,6 +257,40 @@ class PreparationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'does not support GL-X3000'):
             nomad.export(self.work, self.root / 'output')
         self.assertFalse((self.root / 'output').exists())
+
+    def test_private_backup_in_staged_rootfs_prevents_export(self):
+        source = self.completed_fixture()
+        private = source / 'build_dir/target-test/root-mediatek' / nomad.BACKUP_DIRECTORY
+        private.mkdir(parents=True)
+        (private / 'config.tar.gz').write_bytes(b'private fixture')
+        with self.assertRaisesRegex(ValueError, 'must never be embedded'):
+            nomad.export(self.work, self.root / 'output')
+        self.assertFalse((self.root / 'output').exists())
+
+    def test_missing_keep_rule_prevents_build_validation(self):
+        nomad.prepare(self.work)
+        (self.work / 'openwrt/files' / nomad.BACKUP_KEEP_PATH).unlink()
+        with self.assertRaisesRegex(ValueError, 'backup keep rule'):
+            nomad.prepared(self.work)
+
+    def test_pinned_package_source_is_materialized(self):
+        native = self.root / 'native'
+        (native / 'mwan3').mkdir(parents=True)
+        (native / 'mwan3/Makefile').write_text('native fixture\n')
+        self.git('init', '-q', native)
+        self.git('-C', native, 'config', 'user.name', 'Fixture')
+        self.git('-C', native, 'config', 'user.email', 'fixture@example.invalid')
+        self.git('-C', native, 'add', '.')
+        self.git('-C', native, 'commit', '-qm', 'native source fixture')
+        lockfile = self.recipe / 'sources.lock.json'
+        data = json.loads(lockfile.read_text())
+        data['package_sources'] = {'native': {'url': str(native),
+            'commit': self.git('-C', native, 'rev-parse', 'HEAD'),
+            'packages': {'mwan3': 'mwan3-nft'}}}
+        lockfile.write_text(json.dumps(data))
+        nomad.prepare(self.work)
+        self.assertEqual((self.work / 'openwrt/package/nomad/mwan3-nft/Makefile').read_text(),
+                         'native fixture\n')
 
 
 class HealthTests(unittest.TestCase):

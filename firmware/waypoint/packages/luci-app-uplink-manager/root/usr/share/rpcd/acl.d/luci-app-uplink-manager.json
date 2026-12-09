@@ -1,0 +1,26 @@
+{
+  "luci-app-uplink-manager": {
+    "description": "Manage uplink priority, health checks and a separate Wi-Fi uplink",
+    "read": {
+      "cgi-io": ["exec"],
+      "ubus": {
+        "mwan3": ["status"],
+        "luci-rpc": ["getNetworkDevices"],
+        "uci": ["get", "changes"],
+        "network.interface": ["dump"],
+        "file": ["exec", "read"]
+      },
+      "file": {
+        "/usr/sbin/mwan3 status": ["exec"],
+        "/usr/libexec/luci-peeraddr": ["exec"],
+        "/var/run/babylon/ipv6-uplink": ["read"],
+        "/tmp/run/babylon/ipv6-uplink": ["read"]
+      },
+      "uci": ["mwan3", "network", "wireless", "firewall"]
+    },
+    "write": {
+      "uci": ["mwan3", "network", "wireless", "firewall"],
+      "ubus": { "iwinfo": ["scan"] }
+    }
+  }
+}

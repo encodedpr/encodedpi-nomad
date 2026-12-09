@@ -1,0 +1,284 @@
+--- a/mwan3-nft/Makefile
++++ b/mwan3-nft/Makefile
+@@ -7,7 +7,7 @@
+ 
+ include $(TOPDIR)/rules.mk
+ 
+-PKG_NAME:=mwan3
++PKG_NAME:=mwan3-nft
+ PKG_VERSION:=3
+ PKG_RELEASE:=1
+ 
+@@ -17,7 +17,8 @@
+ 
+ include $(INCLUDE_DIR)/package.mk
+ 
+-define Package/mwan3
++define Package/mwan3-nft
++   CONFLICTS:=mwan3
+    SECTION:=net
+    CATEGORY:=Network
+    SUBMENU:=Routing and Redirection
+@@ -32,18 +33,18 @@
+    PKGARCH:=all
+ endef
+ 
+-define Package/mwan3/description
++define Package/mwan3-nft/description
+ Hotplug script which makes configuration of multiple WAN interfaces simple
+ and manageable. With loadbalancing/failover support for up to 250 wan
+ interfaces, connection tracking and an easy to manage traffic ruleset.
+ endef
+ 
+-define Package/mwan3/conffiles
++define Package/mwan3-nft/conffiles
+ /etc/config/mwan3
+ /etc/mwan3.user
+ endef
+ 
+-define Package/mwan3/postinst
++define Package/mwan3-nft/postinst
+ #!/bin/sh
+ if [ -z "$${IPKG_INSTROOT}" ]; then
+ 	/etc/init.d/rpcd restart
+@@ -51,7 +52,7 @@
+ exit 0
+ endef
+ 
+-define Package/mwan3/postrm
++define Package/mwan3-nft/postrm
+ #!/bin/sh
+ if [ -z "$${IPKG_INSTROOT}" ]; then
+ 	/etc/init.d/rpcd restart
+@@ -68,7 +69,7 @@
+ 		-ldl
+ endef
+ 
+-define Package/mwan3/install
++define Package/mwan3-nft/install
+ 	$(INSTALL_DIR) $(1)/etc/config
+ 	$(INSTALL_CONF) ./files/etc/config/mwan3 \
+ 		$(1)/etc/config/
+@@ -122,4 +123,4 @@
+ 		$(1)/etc/uci-defaults/
+ endef
+ 
+-$(eval $(call BuildPackage,mwan3))
++$(eval $(call BuildPackage,mwan3-nft))
+--- a/luci-app-mwan3-nft/Makefile
++++ b/luci-app-mwan3-nft/Makefile
+@@ -6,11 +6,11 @@
+ include $(TOPDIR)/rules.mk
+ 
+ LUCI_TITLE:=LuCI support for the MWAN3 MultiWAN Manager
+-LUCI_DEPENDS:=+luci-base +mwan3
++LUCI_DEPENDS:=+luci-base +mwan3-nft @!PACKAGE_luci-app-mwan3
+ PKG_LICENSE:=GPL-2.0
+ 
+ PKG_MAINTAINER:=Florian Eckert <fe@dev.tdt.de>
+ 
+-include ../../luci.mk
++include $(TOPDIR)/feeds/luci/luci.mk
+ 
+ # call BuildPackage - OpenWrt buildroot signature
+--- a/mwan3-nft/files/etc/config/mwan3
++++ b/mwan3-nft/files/etc/config/mwan3
+@@ -1,133 +1,70 @@
+-# For full documentation of mwan3 configuration:
+-# https://openwrt.org/docs/guide-user/network/wan/multiwan/mwan3#mwan3_configuration
+-
+ config globals 'globals'
+-	option mmx_mask '0x3F00'
++    option mmx_mask '0x3F00'
++    option logging '1'
++    option loglevel 'notice'
+ 
+ config interface 'wan'
+-	option enabled '1'
+-	list track_ip '1.0.0.1'
+-	list track_ip '1.1.1.1'
+-	list track_ip '208.67.222.222'
+-	list track_ip '208.67.220.220'
+-	option family 'ipv4'
+-	option reliability '2'
++    option enabled '1'
++    option family 'ipv4'
++    option initial_state 'online'
++    list track_ip '1.1.1.1'
++    list track_ip '8.8.8.8'
++    option reliability '1'
++    option count '1'
++    option timeout '3'
++    option interval '10'
++    option failure_interval '5'
++    option recovery_interval '5'
++    option down '3'
++    option up '3'
++
++config interface 'wwan'
++    option enabled '1'
++    option family 'ipv4'
++    option initial_state 'online'
++    list track_ip '1.1.1.1'
++    list track_ip '8.8.8.8'
++    option reliability '1'
++    option count '1'
++    option timeout '3'
++    option interval '30'
++    option failure_interval '10'
++    option recovery_interval '10'
++    option down '3'
++    option up '2'
++
++config member 'ethernet_primary'
++    option interface 'wan'
++    option metric '1'
++    option weight '1'
++
++config member 'cellular_backup'
++    option interface 'wwan'
++    option metric '2'
++    option weight '1'
++
++config policy 'wan_failover'
++    list use_member 'ethernet_primary'
++    list use_member 'cellular_backup'
++    option last_resort 'default'
++
++config rule 'default_ipv4'
++    option family 'ipv4'
++    option dest_ip '0.0.0.0/0'
++    option proto 'all'
++    option use_policy 'wan_failover'
+ 
+ config interface 'wan6'
+-	option enabled '0'
+-	list track_ip '2606:4700:4700::1001'
+-	list track_ip '2606:4700:4700::1111'
+-	list track_ip '2620:0:ccd::2'
+-	list track_ip '2620:0:ccc::2'
+-	option family 'ipv6'
+-	option reliability '2'
+-
+-config interface 'wanb'
+-	option enabled '0'
+-	list track_ip '1.0.0.1'
+-	list track_ip '1.1.1.1'
+-	list track_ip '208.67.222.222'
+-	list track_ip '208.67.220.220'
+-	option family 'ipv4'
+-	option reliability '1'
+-
+-config interface 'wanb6'
+-	option enabled '0'
+-	list track_ip '2606:4700:4700::1001'
+-	list track_ip '2606:4700:4700::1111'
+-	list track_ip '2620:0:ccd::2'
+-	list track_ip '2620:0:ccc::2'
+-	option family 'ipv6'
+-	option reliability '1'
+-
+-config member 'wan_m1_w3'
+-	option interface 'wan'
+-	option metric '1'
+-	option weight '3'
+-
+-config member 'wan_m2_w3'
+-	option interface 'wan'
+-	option metric '2'
+-	option weight '3'
+-
+-config member 'wanb_m1_w2'
+-	option interface 'wanb'
+-	option metric '1'
+-	option weight '2'
+-
+-config member 'wanb_m1_w3'
+-	option interface 'wanb'
+-	option metric '1'
+-	option weight '3'
+-
+-config member 'wanb_m2_w2'
+-	option interface 'wanb'
+-	option metric '2'
+-	option weight '2'
+-
+-config member 'wan6_m1_w3'
+-	option interface 'wan6'
+-	option metric '1'
+-	option weight '3'
+-
+-config member 'wan6_m2_w3'
+-	option interface 'wan6'
+-	option metric '2'
+-	option weight '3'
+-
+-config member 'wanb6_m1_w2'
+-	option interface 'wanb6'
+-	option metric '1'
+-	option weight '2'
+-
+-config member 'wanb6_m1_w3'
+-	option interface 'wanb6'
+-	option metric '1'
+-	option weight '3'
+-
+-config member 'wanb6_m2_w2'
+-	option interface 'wanb6'
+-	option metric '2'
+-	option weight '2'
+-
+-config policy 'wan_only'
+-	list use_member 'wan_m1_w3'
+-	list use_member 'wan6_m1_w3'
+-
+-config policy 'wanb_only'
+-	list use_member 'wanb_m1_w2'
+-	list use_member 'wanb6_m1_w2'
+-
+-config policy 'balanced'
+-	list use_member 'wan_m1_w3'
+-	list use_member 'wanb_m1_w3'
+-	list use_member 'wan6_m1_w3'
+-	list use_member 'wanb6_m1_w3'
+-
+-config policy 'wan_wanb'
+-	list use_member 'wan_m1_w3'
+-	list use_member 'wanb_m2_w2'
+-	list use_member 'wan6_m1_w3'
+-	list use_member 'wanb6_m2_w2'
+-
+-config policy 'wanb_wan'
+-	list use_member 'wan_m2_w3'
+-	list use_member 'wanb_m1_w2'
+-	list use_member 'wan6_m2_w3'
+-	list use_member 'wanb6_m1_w2'
+-
+-config rule 'https'
+-	option sticky '1'
+-	option dest_port '443'
+-	option proto 'tcp'
+-	option use_policy 'balanced'
+-
+-config rule 'default_rule_v4'
+-	option dest_ip '0.0.0.0/0'
+-	option use_policy 'balanced'
+-	option family 'ipv4'
+-
+-config rule 'default_rule_v6'
+-	option dest_ip '::/0'
+-	option use_policy 'balanced'
+-	option family 'ipv6'
++    option enabled '1'
++    option family 'ipv6'
++    option initial_state 'online'
++    list track_ip '2606:4700:4700::1111'
++    list track_ip '2001:4860:4860::8888'
++    option reliability '1'
++    option count '1'
++    option timeout '3'
++    option interval '10'
++    option failure_interval '5'
++    option recovery_interval '5'
++    option down '3'
++    option up '3'
