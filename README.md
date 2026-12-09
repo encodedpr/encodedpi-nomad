@@ -7,6 +7,7 @@ Home Assistant configuration and supporting services for the `encodedpi` Raspber
 - `homeassistant/packages/`: reusable sensors, templates, controls, MQTT publishing, and recorder policy.
 - `homeassistant/automations/`: location, lighting, camera, timezone, and driving-mode automations.
 - `homeassistant/dashboards/`: the Van Command YAML dashboard and Lovelace backup exports.
+- [`homeassistant/tools/power-history/`](homeassistant/tools/power-history/): preview, apply, and roll back reviewed recorder-history repairs.
 - `systemd/`: display, camera, Bluetooth, Kismet, timezone, and SSH-forwarding services.
 - `service_scripts/`: scripts used by the systemd services.
 
