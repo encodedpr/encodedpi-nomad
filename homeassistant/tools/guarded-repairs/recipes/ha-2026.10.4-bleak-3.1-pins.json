@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "id": "ha-2026.10.4-bleak-3.1-pins",
+  "description": "Keep HA Bluetooth requirement pins consistent with the verified offline Bleak3.1 wheel. Install/validate the wheel separately before applying.",
+  "probes": [
+    {
+      "root": "python",
+      "path": "homeassistant-2026.10.4.dist-info/METADATA",
+      "kind": "metadata",
+      "field": "Version",
+      "equals": "2026.10.4"
+    },
+    {
+      "root": "python",
+      "path": "bleak-3.1.0.dist-info/METADATA",
+      "kind": "metadata",
+      "field": "Version",
+      "equals": "3.1.0"
+    }
+  ],
+  "files": [
+    {
+      "root": "core",
+      "path": "homeassistant/components/bluetooth/manifest.json",
+      "before_sha256": "ccce5452a84e1452520f974368dc4ea57ebd564474a01e0b05aa0856ad870e21",
+      "after_sha256": "75b402cc3058d0598b31e10f4c8c9b5c00331e7fcb1dd780be839fbab406ac4e",
+      "edits": [
+        {
+          "old": "  ],\n  \"quality_scale\": \"internal\",\n  \"requirements\": [\n    \"bleak==3.0.2\",\n    \"bleak-retry-connector==4.7.1\",\n    \"bluetooth-adapters==2.4.0\",\n    \"bluetooth-auto-recovery==1.6.4\",\n",
+          "new": "  ],\n  \"quality_scale\": \"internal\",\n  \"requirements\": [\n    \"bleak==3.1.0\",\n    \"bleak-retry-connector==4.7.1\",\n    \"bluetooth-adapters==2.4.0\",\n    \"bluetooth-auto-recovery==1.6.4\",\n",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "root": "core",
+      "path": "homeassistant/package_constraints.txt",
+      "before_sha256": "7260404c34adcc5aac1fb4e7384f989292cfce0e30e3a7a46e18383f34a8059f",
+      "after_sha256": "efebbbd4deb56746d7ead451619a6398fbd646559058a8559a5b9f1e0a715f50",
+      "edits": [
+        {
+          "old": "awesomeversion==25.8.0\nbcrypt==5.0.0\nbleak-retry-connector==4.7.1\nbleak==3.0.2\nbluetooth-adapters==2.4.0\nbluetooth-auto-recovery==1.6.4\nbluetooth-data-tools==1.29.24\n",
+          "new": "awesomeversion==25.8.0\nbcrypt==5.0.0\nbleak-retry-connector==4.7.1\nbleak==3.1.0\nbluetooth-adapters==2.4.0\nbluetooth-auto-recovery==1.6.4\nbluetooth-data-tools==1.29.24\n",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "root": "core",
+      "path": "requirements_all.txt",
+      "before_sha256": "8f2e85451435cc3d30948c5abc4207546bda8cd647f4a15072719f949926cc6e",
+      "after_sha256": "3fa850729832ca38c7e663127a36919da848c77e9db79fbfc63f861b0960d7d2",
+      "edits": [
+        {
+          "old": "bleak-smlight==1.1.0\n\n# homeassistant.components.bluetooth\nbleak==3.0.2\n\n# homeassistant.components.blebox\nblebox-uniapi==2.5.9\n",
+          "new": "bleak-smlight==1.1.0\n\n# homeassistant.components.bluetooth\nbleak==3.1.0\n\n# homeassistant.components.blebox\nblebox-uniapi==2.5.9\n",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "tuya": [
+    {
+      "name": "device.py",
+      "blob_sha": "690f2c7b4dc3153687c0cc00c96b91ea4280aa01",
+      "sha256": "2c6092f087eb4d71e9c48abbe34e9c82e0189a604aaf3b7ce8f8493cd3e60aff",
+      "url": "https://github.com/make-all/tuya-local/blob/2026.10.0/custom_components/tuya_local/device.py"
+    },
+    {
+      "name": "config_flow.py",
+      "blob_sha": "906fc0baa103940be13fdd2f2e7eb1e7909f9c99",
+      "sha256": "8a2127066bed8c64c7cc45a31ac557f32b5f267c996ba7b0ef5ca41ff850abdc",
+      "url": "https://github.com/make-all/tuya-local/blob/2026.10.0/custom_components/tuya_local/config_flow.py"
+    },
+    {
+      "name": "const.py",
+      "blob_sha": "9dc51bf58f1801ffed0816b3a8410868088d1423",
+      "sha256": "2e083d30aa7c56b23bae31d2b8d865a5c3de6a42eb42de81437b69a38e4c9585",
+      "url": "https://github.com/make-all/tuya-local/blob/2026.10.0/custom_components/tuya_local/const.py"
+    },
+    {
+      "name": "diagnostics.py",
+      "blob_sha": "884188e59547a384be0b0d10a1d2ec73b2a20721",
+      "sha256": "75e5d0b4c3329b83fabe6522e52143b9573d2224a9fd0b4643ebf267e72cafee",
+      "url": "https://github.com/make-all/tuya-local/blob/2026.10.0/custom_components/tuya_local/diagnostics.py"
+    },
+    {
+      "name": "translations/en.json",
+      "blob_sha": "c0324a25f6e82a3e0474f67ad4ec45e0af5240e1",
+      "sha256": "9d43867fd3da2af81926f79b98b69b5c69f1c3b33a3cb43c2a64b2117a4026ae",
+      "url": "https://github.com/make-all/tuya-local/blob/2026.10.0/custom_components/tuya_local/translations/en.json"
+    },
+    {
+      "name": "manifest.json",
+      "blob_sha": "c9993adb827582c5a78c9186f628ebc74cfcc5bf",
+      "sha256": "5bf1b51caaed5b7d243782d77ee981d94ddcfa4c199b2c48b24ccf3407d19dd2",
+      "url": "https://github.com/make-all/tuya-local/blob/2026.10.0/custom_components/tuya_local/manifest.json"
+    }
+  ],
+  "aiobmsble": {
+    "package": "aiobmsble",
+    "version": "0.33.0",
+    "metadata_url": "https://pypi.org/pypi/aiobmsble/0.33.0/json",
+    "artifact_url": "https://files.pythonhosted.org/packages/06/35/b1cab37753baedb3e45309170a44b773904084700ddeab48cd40922b57fc/aiobmsble-0.33.0-py3-none-any.whl",
+    "sha256": "a530bc47d1ef0e1ea7d8e33396e2f11cf820d53c48f4623325a0442010d073db",
+    "filename": "aiobmsble-0.33.0-py3-none-any.whl",
+    "license": null,
+    "requires_dist": [
+      "bleak<4,>=3.0.2",
+      "bleak-retry-connector>=4.6.3",
+      "pytest; extra == \"dev\"",
+      "pytest-asyncio; extra == \"dev\"",
+      "pytest-cov; extra == \"dev\"",
+      "pytest-xdist; extra == \"dev\"",
+      "hypothesis; extra == \"dev\"",
+      "mypy; extra == \"dev\"",
+      "ruff<0.17.0,>=0.16; extra == \"dev\"",
+      "pylint-per-file-ignores; extra == \"dev\"",
+      "aiooui; extra == \"dev\"",
+      "codespell; extra == \"dev\"",
+      "pre-commit; extra == \"dev\"",
+      "pdoc; extra == \"dev\""
+    ]
+  },
+  "bms_ble": {
+    "version": "2.20.0",
+    "commit": "2d2ca6a0857e7620b65f92c9d01976f8252c6cc7",
+    "files": [
+      {
+        "name": "coordinator.py",
+        "sha256": "1c5b1f12e29261457afef2670e5d389a458fbea2e1a42a93abcaf05e2e0a2f55",
+        "blob_sha": "e561d150acba4657f88746618cc6919a9774b058",
+        "url": "https://github.com/patman15/BMS_BLE-HA/blob/2d2ca6a0857e7620b65f92c9d01976f8252c6cc7/custom_components/bms_ble/coordinator.py"
+      },
+      {
+        "name": "manifest.json",
+        "sha256": "ad234152c87ea806ce8ed56eb1a6a18ca7280e01388a52f388e90ac191eab5ba",
+        "blob_sha": "d5a6867397f3e41497f7c82502a11628dc40d770",
+        "url": "https://github.com/patman15/BMS_BLE-HA/blob/2d2ca6a0857e7620b65f92c9d01976f8252c6cc7/custom_components/bms_ble/manifest.json"
+      }
+    ]
+  },
+  "bleak": {
+    "filename": "bleak-3.1.0-py3-none-any.whl",
+    "sha256": "3cb08e03039f6e477c276252540416b287d4e3de63a86732780ff93a2f6e73ef",
+    "size_bytes": 176301,
+    "pypi_url": "https://files.pythonhosted.org/packages/4d/f4/25642dbebe4d7aff3b36f95eae40c46a31f40b0f30f8c87b057456534ae3/bleak-3.1.0-py3-none-any.whl",
+    "requires_python": ">=3.10",
+    "requires_dist": [
+      "async-timeout>=3.0.0; python_full_version < \"3.11\"",
+      "typing-extensions>=4.7.0; python_full_version < \"3.12\"",
+      "pyobjc-core>=10.3; sys_platform == \"darwin\"",
+      "pyobjc-framework-corebluetooth>=10.3; sys_platform == \"darwin\"",
+      "pyobjc-framework-libdispatch>=10.3; sys_platform == \"darwin\"",
+      "winrt-runtime>=3.1; sys_platform == \"win32\"",
+      "winrt-windows-devices-bluetooth>=3.1; sys_platform == \"win32\"",
+      "winrt-windows-devices-bluetooth-advertisement>=3.1; sys_platform == \"win32\"",
+      "winrt-windows-devices-bluetooth-genericattributeprofile>=3.1; sys_platform == \"win32\"",
+      "winrt-windows-devices-enumeration>=3.1; sys_platform == \"win32\"",
+      "winrt-windows-devices-radios>=3.1; sys_platform == \"win32\"",
+      "winrt-windows-foundation>=3.1; sys_platform == \"win32\"",
+      "winrt-windows-foundation-collections>=3.1; sys_platform == \"win32\"",
+      "winrt-windows-storage-streams>=3.1; sys_platform == \"win32\"",
+      "dbus-fast>=4.0.0; sys_platform == \"linux\"",
+      "bleak-pythonista>=0.1.1; extra == \"pythonista\""
+    ],
+    "uploaded_utc": "2026-11-07T23:19:23.953405Z"
+  },
+  "homeassistant": {
+    "version": "2026.10.4",
+    "image": "ghcr.io/home-assistant/home-assistant@sha256:23f4dfbb69ce76315dbc4de7915504f1c2dcecd7ca2648113a493a385972e133"
+  }
+}

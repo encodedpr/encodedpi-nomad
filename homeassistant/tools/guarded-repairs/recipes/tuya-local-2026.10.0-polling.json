@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "id": "tuya-local-2026.10.0-polling",
+  "description": "Validated per-device background polling, default30; preserve push and count received DPs without synthesizing missing values.",
+  "probes": [
+    {
+      "root": "config",
+      "path": "custom_components/tuya_local/manifest.json",
+      "kind": "json",
+      "key": [
+        "version"
+      ],
+      "equals": "2026.10.0"
+    }
+  ],
+  "files": [
+    {
+      "root": "config",
+      "path": "custom_components/tuya_local/device.py",
+      "before_sha256": "2c6092f087eb4d71e9c48abbe34e9c82e0189a604aaf3b7ce8f8493cd3e60aff",
+      "after_sha256": "02d14610bbbc1cc9765d18f37a618ad140ba81163ad7b1adc2975f195d76544f",
+      "edits": [
+        {
+          "old": "    CONF_MANUFACTURER,\n    CONF_MODEL,\n    CONF_POLL_ONLY,\n    CONF_PROTOCOL_VERSION,\n    DOMAIN,\n)\nfrom .helpers.config import get_device_id\nfrom .helpers.device_config import possible_matches\n",
+          "new": "    CONF_MANUFACTURER,\n    CONF_MODEL,\n    CONF_POLL_ONLY,\n    CONF_POLLING_INTERVAL,\n    CONF_PROTOCOL_VERSION,\n    DOMAIN,\n    DEFAULT_POLLING_INTERVAL,\n)\nfrom .helpers.config import get_device_id\nfrom .helpers.device_config import possible_matches\n",
+          "count": 1
+        },
+        {
+          "old": "    return list(possible_matches(cached_state, product_ids))\n\n\nclass TuyaLocalDevice(object):\n    def __init__(\n        self,\n",
+          "new": "    return list(possible_matches(cached_state, product_ids))\n\n\ndef validate_polling_interval(value):\n    \"\"\"Validate per-device polling seconds before creating a Tuya client.\"\"\"\n    if type(value) is not int or not 5 <= value <= 300:\n        raise ValueError(\"Polling interval must be an integer from 5 to 300 seconds\")\n    return value\n\n\nclass TuyaLocalDevice(object):\n    def __init__(\n        self,\n",
+          "count": 1
+        },
+        {
+          "old": "        poll_only=False,\n        manufacturer=None,\n        model=None,\n    ):\n        \"\"\"\n        Represents a Tuya-based device.\n",
+          "new": "        poll_only=False,\n        manufacturer=None,\n        model=None,\n        polling_interval=DEFAULT_POLLING_INTERVAL,\n    ):\n        \"\"\"\n        Represents a Tuya-based device.\n",
+          "count": 1
+        },
+        {
+          "old": "            poll_only (bool): True if the device should be polled only.\n            manufacturer (str | None): The device manufacturer, if known.\n            model (str | None): The device model, if known.\n        \"\"\"\n        self._name = name\n        self._manufacturer = manufacturer\n        self._model = model\n",
+          "new": "            poll_only (bool): True if the device should be polled only.\n            manufacturer (str | None): The device manufacturer, if known.\n            model (str | None): The device model, if known.\n            polling_interval (int): Seconds between background poll attempts.\n        \"\"\"\n        self._POLLING_INTERVAL = validate_polling_interval(polling_interval)\n        self._dp_reports = {}\n        self._name = name\n        self._manufacturer = manufacturer\n        self._model = model\n",
+          "count": 1
+        },
+        {
+          "old": "        # we can overlay onto the state while we wait for the board to update\n        # its switches.\n        self._FAKE_IT_TIMEOUT = 5\n        self._POLLING_INTERVAL = 30\n        self._HEARTBEAT_INTERVAL = 5\n        # More attempts are needed in auto mode so we can cycle through all\n        # the possibilities a couple of times\n",
+          "new": "        # we can overlay onto the state while we wait for the board to update\n        # its switches.\n        self._FAKE_IT_TIMEOUT = 5\n        self._HEARTBEAT_INTERVAL = 5\n        # More attempts are needed in auto mode so we can cycle through all\n        # the possibilities a couple of times\n",
+          "count": 1
+        },
+        {
+          "old": "                        log_json(poll),\n                    )\n                    full_poll = poll.pop(\"full_poll\", False)\n                    self._cached_state = self._cached_state | poll\n                    self._cached_state[\"updated_at\"] = time()\n                    self._remove_properties_from_pending_updates(poll)\n",
+          "new": "                        log_json(poll),\n                    )\n                    full_poll = poll.pop(\"full_poll\", False)\n                    reported_at = time()\n                    for dp_id in poll:\n                        report = self._dp_reports.setdefault(\n                            dp_id, {\"count\": 0, \"last_reported\": None}\n                        )\n                        report[\"count\"] += 1\n                        report[\"last_reported\"] = reported_at\n                    self._cached_state = self._cached_state | poll\n                    self._cached_state[\"updated_at\"] = time()\n                    self._remove_properties_from_pending_updates(poll)\n",
+          "count": 1
+        },
+        {
+          "old": "        config[CONF_POLL_ONLY],\n        manufacturer=config.get(CONF_MANUFACTURER),\n        model=config.get(CONF_MODEL),\n    )\n    hass.data[DOMAIN][get_device_id(config)] = {\n        \"device\": device,\n",
+          "new": "        config[CONF_POLL_ONLY],\n        manufacturer=config.get(CONF_MANUFACTURER),\n        model=config.get(CONF_MODEL),\n        polling_interval=config.get(CONF_POLLING_INTERVAL, DEFAULT_POLLING_INTERVAL),\n    )\n    hass.data[DOMAIN][get_device_id(config)] = {\n        \"device\": device,\n",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "root": "config",
+      "path": "custom_components/tuya_local/const.py",
+      "before_sha256": "2e083d30aa7c56b23bae31d2b8d865a5c3de6a42eb42de81437b69a38e4c9585",
+      "after_sha256": "f0e89b28418b3fd4eaee6333c2a2fe40a35efbb89e0e132ea638db1ea424f9f1",
+      "edits": [
+        {
+          "old": "CONF_MANUFACTURER = \"manufacturer\"\nCONF_MODEL = \"model\"\nCONF_POLL_ONLY = \"poll_only\"\nCONF_DEVICE_CID = \"device_cid\"\nCONF_PROTOCOL_VERSION = \"protocol_version\"\nAPI_PROTOCOL_VERSIONS = [3.3, 3.1, 3.2, 3.4, 3.5, 3.22, 3.42, 3.52]\n",
+          "new": "CONF_MANUFACTURER = \"manufacturer\"\nCONF_MODEL = \"model\"\nCONF_POLL_ONLY = \"poll_only\"\nCONF_POLLING_INTERVAL = \"polling_interval\"\nDEFAULT_POLLING_INTERVAL = 30\nCONF_DEVICE_CID = \"device_cid\"\nCONF_PROTOCOL_VERSION = \"protocol_version\"\nAPI_PROTOCOL_VERSIONS = [3.3, 3.1, 3.2, 3.4, 3.5, 3.22, 3.42, 3.52]\n",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "root": "config",
+      "path": "custom_components/tuya_local/config_flow.py",
+      "before_sha256": "8a2127066bed8c64c7cc45a31ac557f32b5f267c996ba7b0ef5ca41ff850abdc",
+      "after_sha256": "57f9f5a32dafc0fb86ae9ce6d6cd34be53474fbfa404ea5b0bf24dfb58ec051d",
+      "edits": [
+        {
+          "old": "    CONF_MANUFACTURER,\n    CONF_MODEL,\n    CONF_POLL_ONLY,\n    CONF_PROTOCOL_VERSION,\n    CONF_TYPE,\n    CONF_USER_CODE,\n    DATA_STORE,\n)\nfrom .device import TuyaLocalDevice\nfrom .helpers.config import get_device_id\n",
+          "new": "    CONF_MANUFACTURER,\n    CONF_MODEL,\n    CONF_POLL_ONLY,\n    CONF_POLLING_INTERVAL,\n    CONF_PROTOCOL_VERSION,\n    CONF_TYPE,\n    CONF_USER_CODE,\n    DATA_STORE,\n    DEFAULT_POLLING_INTERVAL,\n)\nfrom .device import TuyaLocalDevice\nfrom .helpers.config import get_device_id\n",
+          "count": 1
+        },
+        {
+          "old": "            vol.Required(\n                CONF_POLL_ONLY, default=config.get(CONF_POLL_ONLY, False)\n            ): bool,\n        }\n        cfg = await self.hass.async_add_executor_job(\n            get_config,\n",
+          "new": "            vol.Required(\n                CONF_POLL_ONLY, default=config.get(CONF_POLL_ONLY, False)\n            ): bool,\n            vol.Optional(\n                CONF_POLLING_INTERVAL,\n                default=config.get(CONF_POLLING_INTERVAL, DEFAULT_POLLING_INTERVAL),\n            ): vol.All(int, vol.Range(min=5, max=300)),\n        }\n        cfg = await self.hass.async_add_executor_job(\n            get_config,\n",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "root": "config",
+      "path": "custom_components/tuya_local/diagnostics.py",
+      "before_sha256": "75e5d0b4c3329b83fabe6522e52143b9573d2224a9fd0b4643ebf267e72cafee",
+      "after_sha256": "3c32b504ae52a0a5f03b5c4978bc45f9c51eea0861b5a12d56931aead41db892",
+      "edits": [
+        {
+          "old": "        \"pending_state\": redact_dps(device, device._pending_updates),\n        \"connected\": device._running,\n        \"force_dps\": device._force_dps,\n    }\n\n    if device_entry:\n",
+          "new": "        \"pending_state\": redact_dps(device, device._pending_updates),\n        \"connected\": device._running,\n        \"force_dps\": device._force_dps,\n        \"polling_interval\": device._POLLING_INTERVAL,\n        \"last_full_poll\": device._last_full_poll,\n        \"protocol_failures\": device._api_working_protocol_failures,\n        \"dp_reports\": device._dp_reports,\n    }\n\n    if device_entry:\n",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "root": "config",
+      "path": "custom_components/tuya_local/translations/en.json",
+      "before_sha256": "9d43867fd3da2af81926f79b98b69b5c69f1c3b33a3cb43c2a64b2117a4026ae",
+      "after_sha256": "325658a3a0607bf04a584326da8fb66d791ecbf35f6d35935696de7c029918aa",
+      "edits": [
+        {
+          "old": "                    \"host\": \"IP address or hostname\",\n                    \"local_key\": \"Local key\",\n                    \"protocol_version\": \"Protocol version (try auto if not known)\",\n                    \"poll_only\": \"Poll only (try this if your device does not work fully)\"\n                }\n            }\n        },\n",
+          "new": "                    \"host\": \"IP address or hostname\",\n                    \"local_key\": \"Local key\",\n                    \"protocol_version\": \"Protocol version (try auto if not known)\",\n                    \"poll_only\": \"Poll only (try this if your device does not work fully)\",\n                    \"polling_interval\": \"Background polling interval (seconds, 5 to 300)\"\n                }\n            }\n        },\n",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "aiobmsble-0.33.0-cancellation",
+  "description": "Initialize readiness and retain connection ownership through bounded cancellation cleanup; retry incomplete same-client teardown before replacement. Includes fresh GATT service discovery.",
+  "probes": [
+    {
+      "root": "python",
+      "path": "aiobmsble-0.33.0.dist-info/METADATA",
+      "kind": "metadata",
+      "field": "Version",
+      "equals": "0.33.0"
+    },
+    {
+      "root": "python",
+      "path": "bleak-3.1.0.dist-info/METADATA",
+      "kind": "metadata",
+      "field": "Version",
+      "equals": "3.1.0"
+    }
+  ],
+  "files": [
+    {
+      "root": "python",
+      "path": "aiobmsble/basebms.py",
+      "before_sha256": "9a0f3e7fa085fa9032c0bac9459b99a9c71deda8d72c7a94081bd34876b3486d",
+      "after_sha256": "8bf8f96576534b72e15eafd645999d5b94bee6d1f869664aef040de63625a93c",
+      "edits": [
+        {
+          "old": "    # Acts as a safety net when BlueZ hangs and bleak_retry_connector's\n    # internal timeouts fail to fire.  Not ``Final`` so subclasses can tune.\n    _CONNECT_TIMEOUT: Final[float] = MAX_CONNECT_ATTEMPTS * BLEAK_TIMEOUT + 1\n    ALIVE_INTERVAL: float | None = None  # keep-alive period in seconds; None disables\n\n    accept_secret: bool = False  # if True, the BMS accepts a secret for authentication\n",
+          "new": "    # Acts as a safety net when BlueZ hangs and bleak_retry_connector's\n    # internal timeouts fail to fire.  Not ``Final`` so subclasses can tune.\n    _CONNECT_TIMEOUT: Final[float] = MAX_CONNECT_ATTEMPTS * BLEAK_TIMEOUT + 1\n    _CANCEL_CLEANUP_TIMEOUT: Final[float] = 5\n    ALIVE_INTERVAL: float | None = None  # keep-alive period in seconds; None disables\n\n    accept_secret: bool = False  # if True, the BMS accepts a secret for authentication\n",
+          "count": 1
+        },
+        {
+          "old": "        self._connect_lock: Final[asyncio.Lock] = asyncio.Lock()\n        self._op_lock: Final[asyncio.Lock] = asyncio.Lock()\n        self._alive_task: asyncio.Task[None] | None = None\n\n    @final\n    async def __aenter__(self) -> Self:\n",
+          "new": "        self._connect_lock: Final[asyncio.Lock] = asyncio.Lock()\n        self._op_lock: Final[asyncio.Lock] = asyncio.Lock()\n        self._alive_task: asyncio.Task[None] | None = None\n        self._connection_ready: bool = False\n        self._cleanup_pending: bool = False\n\n    @final\n    async def __aenter__(self) -> Self:\n",
+          "count": 1
+        },
+        {
+          "old": "        \"\"\"Connect to the BMS and setup notification if not connected.\"\"\"\n\n        async with self._connect_lock:\n            if self._client.is_connected:\n                self._log.debug(\"BMS already connected\")\n                return\n\n            self._log.debug(\"connecting BMS\")\n\n            try:\n                async with asyncio.timeout(self._CONNECT_TIMEOUT):\n                    try:\n                        await self._client.disconnect()  # close existing connection\n                    except (BleakError, TimeoutError, EOFError) as exc:\n                        self._log.debug(\n                            \"failed to disconnect stale connection (%s)\", type(exc).__name__\n                        )\n\n                    self._client = await establish_connection(\n                        client_class=BleakClient,\n                        device=self._ble_device,\n                        name=self._ble_device.address,\n                        disconnected_callback=self._on_disconnect,\n",
+          "new": "        \"\"\"Connect to the BMS and setup notification if not connected.\"\"\"\n\n        async with self._connect_lock:\n            if self._client.is_connected and self._connection_ready:\n                self._log.debug(\"BMS already connected\")\n                return\n\n            self._log.debug(\"connecting BMS\")\n            self._connection_ready = False\n\n            try:\n                async with asyncio.timeout(self._CONNECT_TIMEOUT):\n                    # Retire the same owner before creating another client. Failed\n                    # cleanup must not allow reuse of a partially initialized link.\n                    if self._cleanup_pending:\n                        await self._disconnect_impl(strict=True)\n                    else:\n                        await self._client.disconnect()\n                    if self._client.is_connected:\n                        raise BleakError(\"Previous BMS connection is still connected\")\n                    self._cleanup_pending = False\n\n                    self._client = await establish_connection(\n                        client_class=BleakClient,\n                        use_services_cache=False,\n                        device=self._ble_device,\n                        name=self._ble_device.address,\n                        disconnected_callback=self._on_disconnect,\n",
+          "count": 1
+        },
+        {
+          "old": "\n                    await self._init_connection()\n                    self._start_alive_task()\n\n            except (TimeoutError, BleakError, EOFError, ConnectionError) as exc:\n                self._log.info(\n                    \"failed to initialize BMS connection (%s)\", type(exc).__name__\n                )\n                await self._disconnect_impl()\n                raise\n            except Exception as exc:\n                self._log.info(\n                    \"unexpected error during BMS connection init (%s)\", type(exc).__name__\n                )\n                raise\n\n            self._log.debug(\"BMS connected (id: %#x)\", id(self._client))\n\n    def _wr_response(self, char: int | str) -> bool:\n        char_tx: Final[BleakGATTCharacteristic | None] = (\n",
+          "new": "\n                    await self._init_connection()\n                    self._start_alive_task()\n                    self._connection_ready = True\n\n            except asyncio.CancelledError as cancelled:\n                # Keep ownership until bounded cleanup finishes; never hide the\n                # caller's cancellation, including when teardown fails.\n                try:\n                    await self._cleanup_failed_connection()\n                finally:\n                    raise cancelled\n            except Exception as exc:\n                self._log.info(\n                    \"failed to initialize BMS connection (%s)\", type(exc).__name__\n                )\n                await self._cleanup_failed_connection()\n                raise\n\n            self._log.debug(\"BMS connected (id: %#x)\", id(self._client))\n\n    async def _cleanup_failed_connection(self) -> None:\n        \"\"\"Bound cleanup of this owner without replacing the original failure.\"\"\"\n        self._connection_ready = False\n        self._cleanup_pending = True\n        try:\n            async with asyncio.timeout(self._CANCEL_CLEANUP_TIMEOUT):\n                await self._disconnect_impl(strict=True)\n                if self._client.is_connected:\n                    raise BleakError(\"BMS cleanup left the client connected\")\n                self._cleanup_pending = False\n        except Exception as exc:\n            self._log.warning(\"BMS initialization cleanup failed (%s)\", type(exc).__name__)\n\n    def _wr_response(self, char: int | str) -> bool:\n        char_tx: Final[BleakGATTCharacteristic | None] = (\n",
+          "count": 1
+        },
+        {
+          "old": "        \"\"\"Override if actions in a subclass are required before connection is closed.\"\"\"\n\n    @final\n    async def _disconnect_impl(self, reset: bool = False) -> None:\n        # Tear down the BLE connection (caller must already hold `_connect_lock`).\n        assert self._connect_lock.locked(), \"caller must hold _connect_lock to disconnect\"\n\n        self._log.debug(\n            \"disconnecting BMS (id: %#x, connected: %s)\",\n",
+          "new": "        \"\"\"Override if actions in a subclass are required before connection is closed.\"\"\"\n\n    @final\n    async def _disconnect_impl(self, reset: bool = False, *, strict: bool = False) -> None:\n        # Tear down the BLE connection (caller must already hold `_connect_lock`).\n        assert self._connect_lock.locked(), \"caller must hold _connect_lock to disconnect\"\n        self._connection_ready = False\n\n        self._log.debug(\n            \"disconnecting BMS (id: %#x, connected: %s)\",\n",
+          "count": 1
+        },
+        {
+          "old": "            await self._client.disconnect()\n        except (BleakError, TimeoutError, EOFError) as exc:\n            self._log.warning(\"disconnect failed! (%s)\", type(exc).__name__)\n        if reset:\n            self._log.debug(\"closing stale BMS connections and resetting write mode\")\n            self._inv_wr_mode = None  # reset write mode\n",
+          "new": "            await self._client.disconnect()\n        except (BleakError, TimeoutError, EOFError) as exc:\n            self._log.warning(\"disconnect failed! (%s)\", type(exc).__name__)\n            if strict:\n                raise\n        if reset:\n            self._log.debug(\"closing stale BMS connections and resetting write mode\")\n            self._inv_wr_mode = None  # reset write mode\n",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

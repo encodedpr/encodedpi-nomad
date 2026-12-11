@@ -9,6 +9,7 @@ plus the Waypoint GL-X3000 OpenWrt firmware recipe.
 - `homeassistant/automations/`: location, lighting, camera, timezone, and driving-mode automations.
 - `homeassistant/dashboards/`: the Van Command YAML dashboard and Lovelace backup exports.
 - [`homeassistant/tools/power-history/`](homeassistant/tools/power-history/): preview, apply, and roll back reviewed recorder-history repairs.
+- [`homeassistant/tools/guarded-repairs/`](homeassistant/tools/guarded-repairs/): inspect, apply, and roll back reviewed Tuya/BMS source repairs using explicit installation roots and private transaction backups.
 - `systemd/`: display, camera, Bluetooth, Kismet, timezone, and SSH-forwarding services.
 - `service_scripts/`: scripts used by the systemd services.
 - [`firmware/waypoint/`](firmware/waypoint/README.md): pinned OpenWrt sources,
@@ -41,3 +42,5 @@ Secrets and generated runtime data must remain outside the repository. Do not co
 The SSH forwarding service requires `/etc/default/encodedpi-port-forward`. Create it from `systemd/encodedpi-port-forward.env.example` and set `REMOTE_TARGET` locally.
 
 Back up deployed files before replacing them.
+
+[Guarded repairs](homeassistant/tools/guarded-repairs/README.md) provide read-only inspection and explicit application/rollback of reviewed Tuya polling and BMS connection fixes. Recipes support exact upstream versions and source hashes, recognize already-applied fixes and refuse unfamiliar input. The tool has no device access, credentials, downloads or service controls. Installation-specific startup integration and private runtime material stay outside the repository.

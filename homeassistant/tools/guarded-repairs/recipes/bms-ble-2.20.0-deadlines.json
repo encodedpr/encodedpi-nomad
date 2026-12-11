@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "bms-ble-2.20.0-deadlines",
+  "description": "Bound setup/poll/shutdown and retry a missing GATT characteristic once within the original poll deadline; preserve model-specific data.",
+  "probes": [
+    {
+      "root": "config",
+      "path": "custom_components/bms_ble/manifest.json",
+      "kind": "json",
+      "key": [
+        "version"
+      ],
+      "equals": "2.20.0"
+    },
+    {
+      "root": "python",
+      "path": "aiobmsble-0.33.0.dist-info/METADATA",
+      "kind": "metadata",
+      "field": "Version",
+      "equals": "0.33.0"
+    },
+    {
+      "root": "python",
+      "path": "bleak-3.1.0.dist-info/METADATA",
+      "kind": "metadata",
+      "field": "Version",
+      "equals": "3.1.0"
+    }
+  ],
+  "files": [
+    {
+      "root": "config",
+      "path": "custom_components/bms_ble/coordinator.py",
+      "before_sha256": "1c5b1f12e29261457afef2670e5d389a458fbea2e1a42a93abcaf05e2e0a2f55",
+      "after_sha256": "da8fe12189601f4fe3e0326714d8b69c3251cc2f7a01ed07084574b6d097b07f",
+      "edits": [
+        {
+          "old": "\"\"\"Home Assistant coordinator for BLE Battery Management System integration.\"\"\"\n\nfrom collections import deque\nfrom datetime import timedelta\nfrom itertools import islice\n",
+          "new": "\"\"\"Home Assistant coordinator for BLE Battery Management System integration.\"\"\"\n\nimport asyncio\nfrom collections import deque\nfrom datetime import timedelta\nfrom itertools import islice\n",
+          "count": 1
+        },
+        {
+          "old": "from aiobmsble import BMSSample\nfrom aiobmsble.basebms import BaseBMS\nfrom bleak.backends.device import BLEDevice\nfrom bleak.exc import BleakError\n\nfrom homeassistant.components.bluetooth import (\n    BluetoothServiceInfoBleak,\n",
+          "new": "from aiobmsble import BMSSample\nfrom aiobmsble.basebms import BaseBMS\nfrom bleak.backends.device import BLEDevice\nfrom bleak.exc import BleakCharacteristicNotFoundError, BleakError\n\nfrom homeassistant.components.bluetooth import (\n    BluetoothServiceInfoBleak,\n",
+          "count": 1
+        },
+        {
+          "old": "from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed\n\nfrom .const import DOMAIN, LOGGER, LOW_RSSI, UPDATE_INTERVAL\n\n\nclass BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):\n",
+          "new": "from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed\n\nfrom .const import DOMAIN, LOGGER, LOW_RSSI, UPDATE_INTERVAL\n\n\nUPDATE_TIMEOUT: Final[int] = 120\nSHUTDOWN_TIMEOUT: Final[int] = 10\n\n\nclass BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):\n",
+          "count": 1
+        },
+        {
+          "old": "    async def async_shutdown(self) -> None:\n        \"\"\"Shutdown coordinator and any connection.\"\"\"\n        LOGGER.debug(\"Shutting down BMS (%s)\", self.name)\n        await super().async_shutdown()\n        await self._device.disconnect()\n\n    def _device_stale(self) -> bool:\n        if self._link_q[-1]:\n",
+          "new": "    async def async_shutdown(self) -> None:\n        \"\"\"Shutdown coordinator and any connection.\"\"\"\n        LOGGER.debug(\"Shutting down BMS (%s)\", self.name)\n        try:\n            async with asyncio.timeout(SHUTDOWN_TIMEOUT):\n                await super().async_shutdown()\n                await self._device.disconnect()\n        except TimeoutError:\n            LOGGER.warning(\"%s: timed out closing BMS connection\", self.name)\n\n    def _device_stale(self) -> bool:\n        if self._link_q[-1]:\n",
+          "count": 1
+        },
+        {
+          "old": "\n    @override\n    async def _async_setup(self) -> None:\n        bms_info: Final = await self._device.device_info()\n        self.device_info.update(\n            DeviceInfo(\n                name=bms_info.get(\"name\") or self.name,\n",
+          "new": "\n    @override\n    async def _async_setup(self) -> None:\n        try:\n            async with asyncio.timeout(UPDATE_TIMEOUT):\n                bms_info: Final = await self._device.device_info()\n        except TimeoutError as err:\n            raise UpdateFailed(\n                translation_domain=DOMAIN, translation_key=\"bms_timeout\"\n            ) from err\n        self.device_info.update(\n            DeviceInfo(\n                name=bms_info.get(\"name\") or self.name,\n",
+          "count": 1
+        },
+        {
+          "old": "\n        LOGGER.debug(\"%s: BMS data update\", self.name)\n\n        if self._device_stale():\n            await self._device.disconnect(reset=True)\n\n        start: Final = monotonic()\n        try:\n            if not (bms_data := await self._device.async_update()):\n                raise UpdateFailed(\n                    translation_domain=DOMAIN,\n                    translation_key=\"bms_no_valid_data\",\n                )\n        except TimeoutError as err:\n            raise UpdateFailed(\n                translation_domain=DOMAIN, translation_key=\"bms_timeout\"\n            ) from err\n        except (BleakError, EOFError) as err:\n            rssi: Final = self.rssi\n            raise UpdateFailed(\n                translation_domain=DOMAIN,\n",
+          "new": "\n        LOGGER.debug(\"%s: BMS data update\", self.name)\n\n        start: Final = monotonic()\n        try:\n            # Include stale-link cleanup: it can hang before the actual read starts.\n            async with asyncio.timeout(UPDATE_TIMEOUT):\n                if self._device_stale():\n                    await self._device.disconnect(reset=True)\n                try:\n                    bms_data = await self._device.async_update()\n                except BleakCharacteristicNotFoundError:\n                    LOGGER.debug(\"%s: retrying after missing GATT characteristic\", self.name)\n                    await self._device.disconnect(reset=True)\n                    bms_data = await self._device.async_update()\n                if not bms_data:\n                    raise UpdateFailed(\n                        translation_domain=DOMAIN,\n                        translation_key=\"bms_no_valid_data\",\n                    )\n        except TimeoutError as err:\n            self._stale = True\n            raise UpdateFailed(\n                translation_domain=DOMAIN, translation_key=\"bms_timeout\"\n            ) from err\n        except (BleakError, EOFError) as err:\n            if isinstance(err, BleakCharacteristicNotFoundError):\n                self._stale = True\n            rssi: Final = self.rssi\n            raise UpdateFailed(\n                translation_domain=DOMAIN,\n",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
